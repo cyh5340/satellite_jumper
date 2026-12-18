@@ -1,0 +1,13 @@
+{
+  "name": "satellite_jumper",
+  "private": true,
+  "description": "Rebuilds lib/vendor.js (three.js + satellite.js) for the game and tracker pages.",
+  "scripts": {
+    "build:vendor": "esbuild src/vendor.js --bundle --minify --format=iife --target=es2019 --legal-comments=eof --banner:js=\"/* Bundle of three.js r186 (MIT, (c) 2010-2026 three.js authors) and satellite.js 7.2.0 (MIT, (c) 2013 Shashwat Kandadai and contributors). */\" --outfile=lib/vendor.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "satellite.js": "7.2.0",
+    "three": "0.186.0"
+  }
+}

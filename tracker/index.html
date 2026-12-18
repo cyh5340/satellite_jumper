@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Now</title>
+<meta name="claude:search" content="A live 3D globe of about 15,000 real satellites, each placed where its published orbit puts it right now and moving in real time. Tap any dot to see what it is and trace its orbit, filter by Starlink, navigation, weather and other groups, or speed up time. Set a location to get a sky chart of what is overhead and the next ISS passes. A dark space scene with a day and night Earth, like a satellite tracker or orbital map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04060b;--ink:#e9edf5;--mute:#98a3b8;--line:rgba(170,190,230,.17);--panel:rgba(8,12,21,.8);--acc:#ff6a4d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:Sora,Inter,system-ui,sans-serif;font-weight:600;letter-spacing:-.01em}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D globe of satellites. Drag to turn, pinch or scroll to zoom, tap a dot to identify it."></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="tip" hidden></div>
+
+<style>
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.lab{position:absolute;left:0;top:0;font-size:12px;font-weight:600;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(4,6,11,.62);border:1px solid var(--line);will-change:transform}
+.lab.you{color:#fff;background:var(--acc);border-color:transparent}
+#tip{position:fixed;z-index:5;pointer-events:none;font-size:13px;padding:4px 9px;border-radius:7px;background:rgba(4,6,11,.85);border:1px solid var(--line)}
+#top{position:fixed;top:0;left:0;z-index:2;max-width:560px;padding:20px 22px 0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 18px rgba(0,0,0,.9)}
+#top .live{pointer-events:auto}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.05;margin:0}
+#sub{margin:8px 0 14px;color:var(--mute);max-width:46ch}
+#sub b{color:var(--ink);font-weight:600}
+#timebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#clock{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock small{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:rgba(6,9,17,.7)}
+.seg button{border:0;background:none;padding:0 13px;min-height:38px;border-radius:999px;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#080b14}
+.seg button[data-w="1"][aria-pressed=true]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;padding:0 12px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:rgba(6,9,17,.7);font-size:13px;white-space:nowrap}
+.chip i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 9px var(--c)}
+.chip b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip[aria-pressed=false]{opacity:.42}
+.chip[aria-pressed=false] i{box-shadow:none}
+@media (max-width:899px){
+  #top{right:0;max-width:none;padding:12px 14px 0}
+  h1{font-size:26px}
+  #sub{margin:4px 0 10px;font-size:14px}
+  #timebar{margin-bottom:8px;gap:8px;flex-wrap:nowrap}
+  #clock{font-size:15px}
+  #clock small{font-size:12px;margin-left:4px}
+  .seg button{padding:0 9px;min-height:36px;font-size:13px}
+  #cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:14px}
+  #cats::-webkit-scrollbar{display:none}
+}
+</style>
+<header id="top">
+  <h1>Orbit Now</h1>
+  <p id="sub">Every dot is a real satellite, placed where its orbit puts it at this moment.</p>
+  <div id="timebar" class="live">
+    <span id="clock" class="num">--:--</span>
+    <div class="seg" id="speed" role="group" aria-label="Time speed">
+      <button data-w="1" aria-pressed="true">Live</button>
+      <button data-w="60" aria-pressed="false">60×</button>
+      <button data-w="600" aria-pressed="false">600×</button>
+      <button data-w="3600" aria-pressed="false">3600×</button>
+    </div>
+  </div>
+  <div id="cats" class="chips live" role="group" aria-label="Show or hide satellite groups"></div>
+</header>
+
+<style>
+#side{position:fixed;top:0;right:0;bottom:0;width:372px;z-index:3;display:flex;flex-direction:column;background:var(--panel);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-left:1px solid var(--line)}
+#grip{display:none}
+#body{overflow:auto;padding:20px 20px 28px;flex:1;overscroll-behavior:contain}
+#side section{padding:18px 0;border-top:1px solid var(--line)}
+#side h2{font-size:22px;line-height:1.15;margin:0}
+#side h3{font-size:15px;margin:18px 0 6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+input[type=search],#ll{width:100%;font-size:16px;padding:0 14px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
+input::placeholder{color:#7d889c}
+#hits{display:grid;gap:2px;margin-top:6px}
+#hits:empty{display:none}
+.hit,.item{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:9px 10px;min-height:44px;border-radius:10px}
+.hit:hover,.item:hover,.hit:focus-visible{background:rgba(255,255,255,.07)}
+.hit span,.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit small,.item small{color:var(--mute);font-size:13px;flex:none}
+#picks{margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600;font-size:14px}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[aria-pressed=true]{background:var(--ink);color:#080b14}
+.x{border:0;background:none;width:44px;height:44px;font-size:24px;line-height:1;color:var(--mute);flex:none;margin:-8px -10px 0 0}
+#selCat{margin:4px 0 12px;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+#selCat i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:0 0 14px}
+dt{font-size:13px;color:var(--mute)}
+dd{margin:2px 0 0;font:600 17px/1.25 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
+dd small{font:500 13px Inter,sans-serif;color:var(--mute);display:block;margin-top:2px}
+.acts{display:flex;gap:8px}
+.acts .btn{flex:1}
+@media (max-width:899px){
+  #side{top:auto;left:0;width:auto;max-height:50vh;max-height:50dvh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}
+  #grip{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:0 18px;border:0;background:none;font-weight:600;font-size:15px}
+  #grip::after{content:"";width:9px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-3px)}
+  #side.min #grip::after{transform:rotate(-135deg) translate(-2px,-1px)}
+  #side.min #body{display:none}
+  #body{padding-top:0}
+}
+</style>
+<aside id="side" aria-label="Details">
+  <button id="grip" aria-expanded="true" aria-controls="body"><span id="gripText">Find a satellite · Your sky</span></button>
+  <div id="body">
+    <div id="find">
+      <input id="q" type="search" placeholder="Find a satellite: ISS, Hubble, Starlink…" autocomplete="off" aria-label="Find a satellite">
+      <div id="hits"></div>
+      <div id="picks" class="chips"></div>
+    </div>
+
+    <section id="selCard" hidden>
+      <div class="row"><h2 id="selName"></h2><button class="x" id="selClose" aria-label="Close details">×</button></div>
+      <p id="selCat"></p>
+      <dl id="selStats"></dl>
+      <div class="acts"><button class="btn" id="follow" aria-pressed="false">Follow</button><button class="btn" id="center">Center</button></div>
+      <p id="selAge" class="note"></p>
+    </section>
+
+    <style>
+    #sky{display:block;width:100%;max-width:320px;aspect-ratio:1;margin:12px auto 0;touch-action:manipulation}
+    #skyCount{margin:14px 0 0;font-size:14px;color:var(--mute)}
+    #skyCount .num{font-size:30px;color:var(--ink);margin-right:6px}
+    #skyCount .lit{color:#ffe18a}
+    ol{list-style:none;margin:0;padding:0}
+    .pass{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .pass:last-child{border-bottom:0}
+    .pass b{font-weight:600}
+    .pass small{grid-column:1/-1;color:var(--mute);font-size:13px}
+    .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--mute);align-self:start;white-space:nowrap}
+    .tag.vis{background:#ffe18a;color:#14100a}
+    #llForm{display:flex;gap:8px;margin-top:10px}
+    #llForm .btn{flex:none}
+    .link{border:0;background:none;color:var(--acc);font-weight:600;padding:10px 0;min-height:44px}
+    #obsName{font-weight:600}
+    #sunLine{margin:2px 0 0;font-size:14px;color:var(--mute)}
+    #srcNote{font-size:13px;color:var(--mute);padding-top:18px;border-top:1px solid var(--line);margin:0}
+    #srcNote a{color:inherit}
+    </style>
+    <section id="skyCard">
+      <h2>Your sky</h2>
+      <div id="noObs">
+        <p class="note" style="font-size:14px">Pick a spot on Earth to see which satellites are above it now and when the space station next flies over.</p>
+        <p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="geoBtn" hidden>Use my location</button><button class="btn primary" id="pickBtn">Tap the globe to choose</button></p>
+        <form id="llForm"><input id="ll" placeholder="or type lat, lon" aria-label="Latitude and longitude" inputmode="text"><button class="btn">Set</button></form>
+        <p id="llErr" class="note" hidden></p>
+      </div>
+      <div id="obsOn" hidden>
+        <div class="row"><span id="obsName"></span><button class="link" id="obsChange">Change</button></div>
+        <p id="sunLine"></p>
+        <canvas id="sky" width="320" height="320" aria-label="Sky chart of satellites above the chosen location"></canvas>
+        <p class="note" style="text-align:center;margin-top:6px">Looking straight up, north at the top. Yellow dots catch sunlight while the sky is dark, so they can be seen.</p>
+        <p id="skyCount"></p>
+        <h3>Highest right now</h3>
+        <ol id="highest"></ol>
+        <h3 id="passTitle">Next passes</h3>
+        <ol id="passes"></ol>
+        <p class="note">Passes above 10°, times in your device's time zone.</p>
+      </div>
+    </section>
+
+    <p id="srcNote">Orbital elements from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, <span id="dataDate">refreshed every few hours</span>. Positions are computed with the SGP4 model in your browser. Earth imagery: NASA Blue Marble and Black Marble. Want a challenge? <a href="../">Play The floor is lava: orbit edition</a>.</p>
+  </div>
+</aside>
+
+<style>
+#pickBanner{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.5);pointer-events:none;max-width:calc(100vw - 32px)}
+#pickBanner button{pointer-events:auto;border:0;background:rgba(0,0,0,.22);border-radius:10px;min-height:40px;padding:0 14px;font-weight:600}
+#pickBanner[hidden]{display:none}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--bg);transition:opacity .6s}
+#load.done{opacity:0;pointer-events:none}
+#loadMsg{margin:0;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{width:220px;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+</style>
+<div id="pickBanner" hidden><span>Tap anywhere on Earth</span><button id="pickCancel">Cancel</button></div>
+<div id="load"><p id="loadMsg">Loading satellites…</p><div class="bar"><i id="loadBar"></i></div></div>
+
+<script src="../lib/vendor.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R = 6371, DEG = Math.PI / 180;
+const CATS = [
+  {k:'starlink', name:'Starlink', col:'#86aef8'},
+  {k:'constellations', name:'Other constellations', col:'#c49dff'},
+  {k:'navigation', name:'Navigation', col:'#5fe0c1'},
+  {k:'comms', name:'Geostationary & comms', col:'#ffb26b'},
+  {k:'earth', name:'Earth observation & weather', col:'#ff7eb0'},
+  {k:'stations', name:'Space stations', col:'#fff1a8'},
+  {k:'other', name:'Science & other', col:'#cfd6e4'},
+];
+const HIDDEN = CATS.length;
+const CAT_IX = Object.fromEntries(CATS.map((c, i) => [c.k, i]));
+const shown = CATS.map(() => 1).concat([0]);
+const hexV = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const desktop = matchMedia('(min-width:900px)');
+const fine = matchMedia('(pointer:fine)');
+
+// ---------- scene ----------
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setClearColor(0x04060b, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, {enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 1.18, maxDistance: 40, rotateSpeed: 0.55, zoomSpeed: 0.9, autoRotate: true, autoRotateSpeed: 0.3});
+const sunV = new THREE.Vector3(1, 0, 0);
+
+const px1 = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
+const earthU = {tDay: {value: px1([12, 22, 40, 255])}, tNight: {value: px1([0, 0, 0, 255])}, tWater: {value: px1([0, 0, 0, 255])}, uSun: {value: sunV}};
+const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 80), new THREE.ShaderMaterial({
+  uniforms: earthU,
+  vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform sampler2D tDay, tNight, tWater; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){
+      vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW);
+      float d = dot(n, uSun);
+      float day = smoothstep(-0.10, 0.20, d);
+      vec3 cDay = texture2D(tDay, vUv).rgb;
+      vec3 cNight = texture2D(tNight, vUv).rgb;
+      float water = texture2D(tWater, vUv).r;
+      vec3 lit = cDay * (0.16 + 1.08 * clamp(d + 0.08, 0.0, 1.0));
+      float spec = water * pow(max(dot(n, normalize(uSun + v)), 0.0), 420.0) * 0.24;
+      vec3 night = cNight * cNight * vec3(1.7, 1.3, 0.85) * 1.5 + cDay * 0.02;
+      vec3 col = mix(night, lit, day) + spec * day * vec3(1.0, 0.95, 0.85);
+      col += vec3(0.85, 0.4, 0.16) * 0.09 * exp(-pow((d - 0.02) * 11.0, 2.0));
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
+      col += vec3(0.32, 0.58, 1.0) * rim * (0.06 + 0.6 * smoothstep(-0.25, 0.45, d));
+      gl_FragColor = vec4(col, 1.0);
+    }`
+}));
+scene.add(earth);
+const loader = new THREE.TextureLoader();
+[['tDay', '../img/earth-day.jpg'], ['tNight', '../img/earth-night.jpg'], ['tWater', '../img/earth-water.jpg']].forEach(([k, u]) =>
+  loader.load(u, t => { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); earthU[k].value = t; }));
+
+const atmoU = {uSun: {value: sunV}};
+const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.075, 96, 48), new THREE.ShaderMaterial({
+  uniforms: atmoU, side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 vNv; varying vec3 vP; void main(){ vNv = normalize(normalMatrix * normal); vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uSun; varying vec3 vNv; varying vec3 vP;
+    void main(){ float i = pow(max(0.0, 0.68 - dot(vNv, vec3(0.0, 0.0, 1.0))), 4.2);
+      float s = 0.18 + 0.82 * smoothstep(-0.35, 0.55, dot(vP, uSun));
+      gl_FragColor = vec4(vec3(0.33, 0.6, 1.0) * i * s * 0.9, 1.0); }`
+}));
+scene.add(atmo);
+
+{ // background stars (decorative)
+  const n = 5200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+    pos.set([r * Math.cos(th) * 200, u * 200, r * Math.sin(th) * 200], i * 3);
+    const b = Math.pow(Math.random(), 4), t = Math.random();
+    sz[i] = 0.7 + b * 3.2;
+    const k = 0.25 + b * 0.75;
+    col.set([k * (0.85 + 0.15 * t), k * 0.9, k * (1.05 - 0.2 * t)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  const m = new THREE.ShaderMaterial({uniforms: {uPR: {value: renderer.getPixelRatio()}}, depthWrite: false, transparent: true, vertexColors: true,
+    vertexShader: `uniform float uPR; attribute float aSize; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uPR; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(vC, smoothstep(0.5, 0.1, r)); }`});
+  const stars = new THREE.Points(g, m); stars.frustumCulled = false; stars.renderOrder = -2; scene.add(stars);
+}
+
+const glowTex = (inner, outer, ring) => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  if (ring) { x.strokeStyle = ring; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 50, 0, Math.PI * 2); x.stroke(); }
+  else { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, inner); g.addColorStop(0.18, inner); g.addColorStop(0.35, outer); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+const sun = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex('rgba(255,250,235,1)', 'rgba(255,200,120,.25)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}));
+sun.scale.setScalar(30); scene.add(sun);
+const ring = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(0, 0, '#ffffff'), sizeAttenuation: false, depthTest: false, transparent: true}));
+ring.scale.setScalar(0.05); ring.visible = false; ring.renderOrder = 5; scene.add(ring);
+const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({transparent: true, opacity: 0.85}));
+orbitLine.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3));
+orbitLine.visible = false; orbitLine.frustumCulled = false; scene.add(orbitLine);
+const you = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshBasicMaterial({color: '#ff6a4d'}));
+you.visible = false; earth.add(you);
+
+// ---------- time ----------
+let anchorSim = Date.now(), anchorReal = performance.now(), warp = 1, baseMs = anchorSim, needFull = true;
+const simNow = () => anchorSim + (performance.now() - anchorReal) * warp;
+const jdOf = ms => ms / 864e5 + 2440587.5;
+const tRel = ms => (ms - baseMs) / 1000;
+function setWarp(w) {
+  anchorSim = w === 1 ? Date.now() : simNow(); anchorReal = performance.now();
+  if (w === 1) needFull = true;
+  warp = w;
+  document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.w === w)));
+  passesDirty = true;
+}
+document.querySelectorAll('#speed button').forEach(b => b.addEventListener('click', () => setWarp(+b.dataset.w)));
+const fmtClock = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+const fmtDay = new Intl.DateTimeFormat(undefined, {weekday: 'short', month: 'short', day: 'numeric'});
+const fmtPass = new Intl.DateTimeFormat(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+const fmtDate = new Intl.DateTimeFormat(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+
+// ---------- satellites ----------
+let sats = [], N = 0, ECC = 0, P0, AX, W, T0, CT, geo, satU, ready = false, rr = 0;
+const byId = new Map();
+function propOne(i, jd, tr) {
+  const rec = sats[i].rec, r = SAT.sgp4(rec, (jd - rec.jdsatepoch) * 1440);
+  const p = r && r.position, v = r && r.velocity;
+  if (!p || !isFinite(p.x) || !isFinite(v.x)) { if (CT[i] !== HIDDEN) { CT[i] = HIDDEN; sats[i].dead = true; } return; }
+  const px = p.x / R, py = p.z / R, pz = -p.y / R, vx = v.x / R, vy = v.z / R, vz = -v.y / R;
+  const hx = py * vz - pz * vy, hy = pz * vx - px * vz, hz = px * vy - py * vx;
+  const hl = Math.hypot(hx, hy, hz), j = i * 3;
+  P0[j] = px; P0[j + 1] = py; P0[j + 2] = pz;
+  AX[j] = hx / hl; AX[j + 1] = hy / hl; AX[j + 2] = hz / hl;
+  W[i] = hl / (px * px + py * py + pz * pz); T0[i] = tr;
+}
+function posAt(i, tr, o) {
+  const j = i * 3, a = W[i] * (tr - T0[i]), c = Math.cos(a), s = Math.sin(a);
+  const vx = P0[j], vy = P0[j + 1], vz = P0[j + 2], kx = AX[j], ky = AX[j + 1], kz = AX[j + 2];
+  const d = (kx * vx + ky * vy + kz * vz) * (1 - c);
+  o[0] = vx * c + (ky * vz - kz * vy) * s + kx * d;
+  o[1] = vy * c + (kz * vx - kx * vz) * s + ky * d;
+  o[2] = vz * c + (kx * vy - ky * vx) * s + kz * d;
+  return o;
+}
+const inShadow = (x, y, z) => { const a = x * sunV.x + y * sunV.y + z * sunV.z; if (a >= 0) return false; const qx = x - a * sunV.x, qy = y - a * sunV.y, qz = z - a * sunV.z; return qx * qx + qy * qy + qz * qz < 1; };
+function upload(ranges) {
+  for (const [name, k] of [['position', 3], ['aAxis', 3], ['aW', 1], ['aT0', 1], ['aCat', 1]]) {
+    const at = geo.getAttribute(name); at.clearUpdateRanges();
+    if (ranges) for (const [s, n] of ranges) if (n > 0) at.addUpdateRange(s * k, n * k);
+    at.needsUpdate = true;
+  }
+}
+function propagateStep(dt) {
+  const ms = simNow(), jd = jdOf(ms);
+  let tr = tRel(ms);
+  if (Math.abs(tr) > 2e4) { // keep shader time small for float precision
+    const shift = (ms - baseMs) / 1000; baseMs = ms; tr = 0;
+    for (let i = 0; i < N; i++) T0[i] -= shift;
+    geo.getAttribute('aT0').clearUpdateRanges(); geo.getAttribute('aT0').needsUpdate = true;
+  }
+  if (needFull) { for (let i = 0; i < N; i++) propOne(i, jd, tr); upload(null); needFull = false; return tr; }
+  const period = warp <= 1 ? 2 : warp <= 60 ? 1 : 0.25;
+  const k = Math.min(ECC, Math.ceil(ECC * dt / period));
+  const ranges = [];
+  for (let n = 0; n < k; n++) propOne((rr + n) % ECC, jd, tr);
+  if (rr + k <= ECC) ranges.push([rr, k]); else { ranges.push([rr, ECC - rr]); ranges.push([0, rr + k - ECC]); }
+  rr = (rr + k) % ECC;
+  for (let i = ECC; i < N; i++) propOne(i, jd, tr);
+  ranges.push([ECC, N - ECC]);
+  upload(ranges);
+  return tr;
+}
+
+function buildPoints() {
+  geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P0, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aAxis', new THREE.BufferAttribute(AX, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aW', new THREE.BufferAttribute(W, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aT0', new THREE.BufferAttribute(T0, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aCat', new THREE.BufferAttribute(CT, 1).setUsage(THREE.DynamicDrawUsage));
+  satU = {uT: {value: 0}, uSun: {value: sunV}, uShow: {value: shown}, uCol: {value: CATS.map(c => hexV(c.col)).concat([new THREE.Vector3()])}, uPx: {value: 2.5 * renderer.getPixelRatio()}};
+  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: satU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uT; uniform vec3 uSun; uniform float uShow[8]; uniform vec3 uCol[8]; uniform float uPx;
+      attribute vec3 aAxis; attribute float aW; attribute float aT0; attribute float aCat;
+      varying vec3 vC; varying float vA;
+      void main(){
+        int ci = int(aCat + 0.5);
+        if (uShow[ci] < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+        float a = aW * (uT - aT0); float c = cos(a), s = sin(a);
+        vec3 p = position * c + cross(aAxis, position) * s + aAxis * dot(aAxis, position) * (1.0 - c);
+        float al = dot(p, uSun);
+        float lit = (al < 0.0 && length(p - al * uSun) < 1.0) ? 0.0 : 1.0;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = uPx * clamp(4.0 / -mv.z, 0.8, 2.4) * mix(0.8, 1.0, lit);
+        vC = uCol[ci] * mix(0.3, 1.0, lit); vA = mix(0.6, 1.0, lit);
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vA;
+      void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(vC, smoothstep(0.5, 0.08, r) * vA); }`
+  }));
+  pts.frustumCulled = false;
+  scene.add(pts);
+}
+
+// ---------- data ----------
+async function loadData() {
+  const msg = $('#loadMsg'), bar = $('#loadBar');
+  const res = await fetch('../data/objects.csv');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const total = +res.headers.get('content-length') || 0;
+  let text;
+  if (res.body && res.body.getReader) {
+    const rd = res.body.getReader(), parts = []; let got = 0;
+    for (;;) {
+      const {done, value} = await rd.read(); if (done) break;
+      parts.push(value); got += value.length;
+      msg.textContent = `Loading orbital data… ${(got / 1e6).toFixed(1)}${total ? ' of ' + (total / 1e6).toFixed(1) : ''} MB`;
+      bar.style.width = (total ? Math.min(60, got / total * 60) : Math.min(55, got / 4e4)) + '%';
+    }
+    const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    text = new TextDecoder().decode(all);
+  } else text = await res.text();
+  const lines = text.trim().split('\n'); lines.shift();
+  const list = [];
+  for (let s = 0; s < lines.length; s += 1500) {
+    for (const ln of lines.slice(s, s + 1500)) {
+      const f = ln.split(','); if (f.length < 13 || f[2] === 'junk') continue;
+      try {
+        const rec = SAT.json2satrec({NORAD_CAT_ID: f[0], OBJECT_NAME: f[1], EPOCH: f[3], MEAN_MOTION: f[4], ECCENTRICITY: f[5], INCLINATION: f[6], RA_OF_ASC_NODE: f[7], ARG_OF_PERICENTER: f[8], MEAN_ANOMALY: f[9], BSTAR: f[10], MEAN_MOTION_DOT: f[11], MEAN_MOTION_DDOT: f[12]});
+        list.push({id: +f[0], name: f[1], cat: CAT_IX[f[2]] ?? CAT_IX.other, epoch: Date.parse(f[3] + 'Z'), n: +f[4], e: +f[5], inc: +f[6], bright: f[13] === '1', rec});
+      } catch (e) { /* skip malformed element set */ }
+    }
+    msg.textContent = `Setting up ${list.length.toLocaleString()} orbits…`;
+    bar.style.width = 60 + 35 * Math.min(1, (s + 1500) / lines.length) + '%';
+    await new Promise(r => setTimeout(r, 0));
+  }
+  list.sort((a, b) => (a.e > 0.02) - (b.e > 0.02));
+  sats = list; N = sats.length; ECC = sats.findIndex(s => s.e > 0.02); if (ECC < 0) ECC = N;
+  P0 = new Float32Array(N * 3); AX = new Float32Array(N * 3); W = new Float32Array(N); T0 = new Float32Array(N); CT = new Float32Array(N);
+  sats.forEach((s, i) => { CT[i] = s.cat; byId.set(s.id, i); });
+}
+
+// ---------- UI: categories ----------
+function buildChips() {
+  const counts = CATS.map(() => 0); sats.forEach(s => counts[s.cat]++);
+  $('#cats').innerHTML = CATS.map((c, i) => counts[i] ? `<button class="chip" data-i="${i}" aria-pressed="true" style="--c:${c.col}"><i></i>${esc(c.name)} <b>${counts[i].toLocaleString()}</b></button>` : '').join('');
+  $('#cats').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const i = +b.dataset.i; shown[i] = shown[i] ? 0 : 1; b.setAttribute('aria-pressed', String(!!shown[i]));
+  });
+  const eps = sats.map(s => s.epoch).sort((a, b) => a - b);
+  const p90 = Math.min(eps[Math.floor(eps.length * 0.9)], Date.now()), med = eps[eps.length >> 1];
+  const ageDays = (Date.now() - med) / 864e5;
+  $('#dataDate').textContent = 'measured up to ' + fmtDate.format(p90);
+  $('#sub').innerHTML = `<b>${N.toLocaleString()}</b> real satellites, each placed where its orbit puts it at this moment.` +
+    (ageDays > 14 ? ` <span style="color:#ffb26b">Orbit data is ${Math.round(ageDays)} days old, so low orbits have drifted.</span>` : '');
+}
+
+// ---------- layout ----------
+let distFit = 4;
+function layout() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  let ox = 0, oy = 0, vis = Math.min(w, h);
+  if (desktop.matches) { const sw = $('#side').offsetWidth; ox = sw / 2; vis = Math.min(w - sw, h); }
+  else {
+    const top = $('#top').getBoundingClientRect().bottom, bot = $('#side').getBoundingClientRect().top;
+    oy = h / 2 - (top + bot) / 2; vis = Math.min(w, Math.max(120, bot - top));
+  }
+  camera.setViewOffset(w, h, ox, oy, w, h);
+  camera.updateProjectionMatrix();
+  distFit = Math.max(2.6, 1.12 / Math.sin(Math.atan(Math.tan(20 * DEG) * vis * 0.74 / h)));
+}
+addEventListener('resize', layout);
+new ResizeObserver(layout).observe($('#side'));
+
+// ---------- picking ----------
+const tmp = [0, 0, 0], mvp = new THREE.Matrix4();
+function occluded(x, y, z) {
+  const c = camera.position, dx = x - c.x, dy = y - c.y, dz = z - c.z, L = Math.hypot(dx, dy, dz);
+  const ux = dx / L, uy = dy / L, uz = dz / L, b = c.x * ux + c.y * uy + c.z * uz, cc = c.lengthSq() - 1, disc = b * b - cc;
+  if (disc < 0) return false; const t = -b - Math.sqrt(disc); return t > 0 && t < L;
+}
+function toScreen(x, y, z, out) {
+  const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15];
+  if (cw <= 0) return false;
+  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * innerWidth;
+  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * innerHeight;
+  return true;
+}
+function pick(cx, cy, rad) {
+  if (!ready) return -1;
+  mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const tr = tRel(simNow()), sp = [0, 0]; let best = -1, bd = rad * rad;
+  for (let i = 0; i < N; i++) {
+    if (!shown[CT[i]]) continue;
+    posAt(i, tr, tmp);
+    if (!toScreen(tmp[0], tmp[1], tmp[2], sp)) continue;
+    const dx = sp[0] - cx, dy = sp[1] - cy, d2 = dx * dx + dy * dy;
+    if (d2 < bd && !occluded(tmp[0], tmp[1], tmp[2])) { bd = d2; best = i; }
+  }
+  return best;
+}
+let down = null, picking = false, lastHover = 0;
+canvas.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY, t: performance.now()}; });
+canvas.addEventListener('pointerup', e => {
+  if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
+  if (moved > 7 || dt > 600) return;
+  if (picking) {
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(earth)[0];
+    if (hit) { const l = earth.worldToLocal(hit.point.clone()).normalize(); setObserver(Math.asin(l.y) / DEG, Math.atan2(-l.z, l.x) / DEG); endPick(); }
+    return;
+  }
+  const i = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 12 : 26);
+  if (i >= 0) select(i, false);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!fine.matches || down || performance.now() - lastHover < 60) return; lastHover = performance.now();
+  const i = picking ? -1 : pick(e.clientX, e.clientY, 10), tip = $('#tip');
+  canvas.style.cursor = picking ? 'crosshair' : i >= 0 ? 'pointer' : '';
+  if (i < 0) { tip.hidden = true; return; }
+  tip.textContent = sats[i].name; tip.hidden = false;
+  tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 12 + 'px';
+});
+canvas.addEventListener('pointerleave', () => { $('#tip').hidden = true; });
+
+// ---------- selection ----------
+let sel = -1, follow = false, fly = null, orbitAt = 0;
+function select(i, flyTo) {
+  sel = i; const s = sats[i], c = CATS[s.cat];
+  $('#selCard').hidden = false;
+  $('#selName').textContent = s.name;
+  $('#selCat').style.setProperty('--c', c.col);
+  $('#selCat').innerHTML = `<i></i>${esc(c.name)} · NORAD ${s.id}`;
+  const days = (Date.now() - s.epoch) / 864e5;
+  $('#selAge').textContent = `Orbit measured ${days < 1 ? 'within the last day' : Math.round(days) + ' day' + (Math.round(days) === 1 ? '' : 's') + ' ago'}. Positions further from that date drift more.`;
+  orbitLine.material.color.set(c.col); orbitAt = 0; ring.visible = true;
+  setFollow(false); passesDirty = true; statsAt = 0;
+  if (!desktop.matches) { $('#side').classList.remove('min'); $('#grip').setAttribute('aria-expanded', 'true'); }
+  requestAnimationFrame(() => { $('#body').scrollTop = $('#selCard').offsetTop - $('#body').offsetTop - 8; });
+  if (flyTo) startFly();
+}
+function deselect() { sel = -1; $('#selCard').hidden = true; ring.visible = false; orbitLine.visible = false; setFollow(false); passesDirty = true; }
+$('#selClose').addEventListener('click', deselect);
+function setFollow(on) { follow = on; $('#follow').setAttribute('aria-pressed', String(on)); if (on) controls.autoRotate = false; }
+$('#follow').addEventListener('click', () => { setFollow(!follow); if (follow) startFly(); });
+$('#center').addEventListener('click', () => startFly());
+let lastWheel = 0;
+addEventListener('wheel', () => { lastWheel = performance.now(); }, {capture: true, passive: true});
+controls.addEventListener('start', () => { controls.autoRotate = false; if (performance.now() - lastWheel < 80) return; fly = null; if (follow) setFollow(false); });
+function startFly() { if (sel < 0) return; controls.autoRotate = false; fly = {t0: performance.now(), from: camera.position.clone(), d0: camera.position.length()}; }
+function updateOrbit(ms) {
+  const s = sats[sel], rec = s.rec, P = 1440 / s.n * 60e3, arr = orbitLine.geometry.getAttribute('position').array;
+  let ok = 0;
+  for (let k = 0; k <= 360; k++) {
+    const t = ms + P * k / 360, r = SAT.sgp4(rec, (jdOf(t) - rec.jdsatepoch) * 1440), p = r && r.position;
+    if (!p || !isFinite(p.x)) continue;
+    arr[k * 3] = p.x / R; arr[k * 3 + 1] = p.z / R; arr[k * 3 + 2] = -p.y / R; ok++;
+  }
+  orbitLine.geometry.getAttribute('position').needsUpdate = true;
+  orbitLine.visible = ok > 300;
+}
+let statsAt = 0;
+function updateStats(ms) {
+  const s = sats[sel], rec = s.rec, r = SAT.sgp4(rec, (jdOf(ms) - rec.jdsatepoch) * 1440);
+  if (!r || !r.position || !isFinite(r.position.x)) { $('#selStats').innerHTML = '<div><dt>Status</dt><dd>No valid position</dd></div>'; return; }
+  const g = SAT.eciToGeodetic(r.position, SAT.gstime(jdOf(ms))), v = Math.hypot(r.velocity.x, r.velocity.y, r.velocity.z);
+  const lat = g.latitude / DEG, lon = ((g.longitude / DEG + 540) % 360) - 180;
+  const a = Math.cbrt(398600.4418 / Math.pow(s.n * 2 * Math.PI / 86400, 2));
+  const per = 1440 / s.n;
+  const cells = [
+    ['Altitude', `${Math.round(g.height).toLocaleString()} km`],
+    ['Speed', `${v.toFixed(2)} km/s<small>${Math.round(v * 3600).toLocaleString()} km/h</small>`],
+    ['Over', `${Math.abs(lat).toFixed(1)}° ${lat >= 0 ? 'N' : 'S'}<small>${Math.abs(lon).toFixed(1)}° ${lon >= 0 ? 'E' : 'W'}</small>`],
+    ['One orbit', per < 120 ? `${per.toFixed(1)} min` : per < 2880 ? `${(per / 60).toFixed(1)} h` : `${(per / 1440).toFixed(1)} days`],
+    ['Inclination', `${s.inc.toFixed(1)}°`],
+    s.e > 0.01 ? ['Low / high point', `${Math.round(a * (1 - s.e) - R).toLocaleString()} km<small>${Math.round(a * (1 + s.e) - R).toLocaleString()} km</small>`] : ['Orbit shape', 'Near circular'],
+  ];
+  $('#selStats').innerHTML = cells.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+
+// ---------- search ----------
+function hitsFor(q) {
+  q = q.trim().toUpperCase(); if (!q) return [];
+  const out = [];
+  if (/^\d+$/.test(q) && byId.has(+q)) out.push(byId.get(+q));
+  for (let i = 0; i < N && out.length < 40; i++) if (sats[i].name.toUpperCase().includes(q) && !out.includes(i)) out.push(i);
+  return out.sort((a, b) => sats[b].name.toUpperCase().startsWith(q) - sats[a].name.toUpperCase().startsWith(q)).slice(0, 8);
+}
+$('#q').addEventListener('input', () => {
+  $('#hits').innerHTML = hitsFor($('#q').value).map(i => `<button class="hit" data-i="${i}"><span>${esc(sats[i].name)}</span><small>${esc(CATS[sats[i].cat].name)}</small></button>`).join('');
+});
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const h = hitsFor($('#q').value)[0]; if (h !== undefined) choose(h); } });
+$('#hits').addEventListener('click', e => { const b = e.target.closest('.hit'); if (b) choose(+b.dataset.i); });
+function choose(i) { $('#q').value = ''; $('#hits').innerHTML = ''; select(i, true); }
+function buildPicks() {
+  const find = f => sats.findIndex(f);
+  const st = sats.map((s, i) => i).filter(i => sats[i].cat === CAT_IX.starlink);
+  const picks = [
+    ['ISS', find(s => s.id === 25544)], ['Tiangong', find(s => s.id === 48274)], ['Hubble', find(s => s.id === 20580)],
+    ['A GPS satellite', find(s => s.cat === CAT_IX.navigation && /NAVSTAR|GPS/.test(s.name))],
+    ['A random Starlink', st.length ? -2 : -1],
+  ].filter(p => p[1] !== -1);
+  $('#picks').innerHTML = picks.map(([t, i]) => `<button class="chip" data-i="${i}">${t}</button>`).join('');
+  $('#picks').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const i = +b.dataset.i; choose(i === -2 ? st[Math.floor(Math.random() * st.length)] : i); });
+}
+
+// ---------- your sky ----------
+let obs = null, skyPts = [], passesDirty = true, passList = [], passFor = -1;
+function setObserver(lat, lon) {
+  obs = {lat, lon, geo: {latitude: lat * DEG, longitude: lon * DEG, height: 0}};
+  obs.ecf = SAT.geodeticToEcf(obs.geo);
+  try { localStorage.setItem('orbitnow.obs', JSON.stringify([lat, lon])); } catch (e) {}
+  const cl = Math.cos(lat * DEG);
+  you.position.set(cl * Math.cos(lon * DEG), Math.sin(lat * DEG), -cl * Math.sin(lon * DEG)).multiplyScalar(1.003); you.visible = true;
+  $('#noObs').hidden = true; $('#obsOn').hidden = false;
+  $('#obsName').textContent = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
+  passesDirty = true; skyAt = 0;
+}
+function startPick() { picking = true; $('#pickBanner').hidden = false; controls.autoRotate = false; if (!desktop.matches) { $('#side').classList.add('min'); $('#grip').setAttribute('aria-expanded', 'false'); } }
+function endPick() { picking = false; $('#pickBanner').hidden = true; canvas.style.cursor = ''; if (!desktop.matches) { $('#side').classList.remove('min'); $('#grip').setAttribute('aria-expanded', 'true'); } }
+$('#pickBtn').addEventListener('click', startPick);
+// Location works when the page is hosted on its own (not inside a sandboxed frame).
+if (navigator.geolocation && window.self === window.top) {
+  const gb = $('#geoBtn'); gb.hidden = false; $('#pickBtn').classList.remove('primary');
+  gb.addEventListener('click', () => {
+    gb.textContent = 'Finding you…';
+    navigator.geolocation.getCurrentPosition(p => { gb.textContent = 'Use my location'; setObserver(p.coords.latitude, p.coords.longitude); },
+      e => { gb.textContent = 'Use my location'; const err = $('#llErr'); err.hidden = false; err.textContent = "Couldn't get your location (" + e.message + '). Tap the globe or type coordinates instead.'; },
+      {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
+  });
+}
+$('#obsChange').addEventListener('click', startPick);
+$('#pickCancel').addEventListener('click', endPick);
+$('#llForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = $('#ll').value.match(/(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i), err = $('#llErr');
+  if (!m) { err.hidden = false; err.textContent = 'Use the form "34.05, -118.24" (latitude, then longitude).'; return; }
+  let lat = +m[1], lon = +m[3];
+  if (/s/i.test(m[2] || '')) lat = -Math.abs(lat);
+  if (/w/i.test(m[4] || '')) lon = -Math.abs(lon);
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { err.hidden = false; err.textContent = 'Latitude runs from -90 to 90 and longitude from -180 to 180.'; return; }
+  err.hidden = true; setObserver(lat, lon);
+});
+function lookFromEciKm(x, y, z, gm) {
+  const cg = Math.cos(gm), sg = Math.sin(gm), fx = x * cg + y * sg, fy = -x * sg + y * cg, fz = z;
+  const dx = fx - obs.ecf.x, dy = fy - obs.ecf.y, dz = fz - obs.ecf.z;
+  const sl = Math.sin(obs.geo.latitude), cl = Math.cos(obs.geo.latitude), so = Math.sin(obs.geo.longitude), co = Math.cos(obs.geo.longitude);
+  const U = cl * co * dx + cl * so * dy + sl * dz, E = -so * dx + co * dy, Nn = -sl * co * dx - sl * so * dy + cl * dz;
+  return {el: Math.atan2(U, Math.hypot(E, Nn)) / DEG, az: (Math.atan2(E, Nn) / DEG + 360) % 360};
+}
+const compass = az => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(az / 45) % 8];
+function sunElevAt(ms) {
+  const s = SAT.sunPos(jdOf(ms)).rsun, k = 1.496e8;
+  return lookFromEciKm(s.x * k, s.y * k, s.z * k, SAT.gstime(jdOf(ms))).el;
+}
+let skyAt = 0, skyDark = false;
+function updateSky(ms, tr) {
+  const gm = SAT.gstime(jdOf(ms)); skyPts = [];
+  for (let i = 0; i < N; i++) {
+    if (!shown[CT[i]]) continue;
+    posAt(i, tr, tmp);
+    const lk = lookFromEciKm(tmp[0] * R, -tmp[2] * R, tmp[1] * R, gm);
+    if (lk.el > 0) skyPts.push({i, el: lk.el, az: lk.az, lit: !inShadow(tmp[0], tmp[1], tmp[2])});
+  }
+  const sunEl = sunElevAt(ms); skyDark = sunEl < -4;
+  $('#sunLine').textContent = sunEl > 0 ? "It's daytime there, so satellites are lost in the glare. After dusk, the sunlit ones become visible."
+    : sunEl > -6 ? 'Twilight there: satellites still in sunlight can shine against the darkening sky.'
+    : "It's dark there. Satellites still catching sunlight (yellow) can be seen; the brightest ones easily.";
+  const lit = skyPts.filter(p => p.lit).length;
+  $('#skyCount').innerHTML = `<span class="num">${skyPts.length.toLocaleString()}</span>above the horizon` + (sunEl < 0 ? ` · <span class="lit">${lit.toLocaleString()} in sunlight</span>` : '');
+  const top = [...skyPts].sort((a, b) => b.el - a.el).slice(0, 5);
+  $('#highest').innerHTML = top.map(p => `<li><button class="item" data-i="${p.i}"><span>${esc(sats[p.i].name)}</span><small>${Math.round(p.el)}° ${compass(p.az)}</small></button></li>`).join('') || '<li class="note">Nothing above the horizon in the groups shown.</li>';
+  drawSky();
+}
+$('#highest').addEventListener('click', e => { const b = e.target.closest('.item'); if (b) select(+b.dataset.i, true); });
+const skyC = $('#sky'), skyX = skyC.getContext('2d');
+function skyXY(p, r0) { const r = (90 - p.el) / 90 * r0, a = p.az * DEG; return [-Math.sin(a) * r, -Math.cos(a) * r]; }
+function drawSky() {
+  const dpr = Math.min(devicePixelRatio || 1, 2), size = skyC.clientWidth || 300;
+  if (skyC.width !== Math.round(size * dpr)) { skyC.width = skyC.height = Math.round(size * dpr); }
+  const x = skyX, c = size / 2, r0 = c - 18;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, size, size);
+  x.fillStyle = 'rgba(20,30,52,.55)'; x.beginPath(); x.arc(c, c, r0, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = 'rgba(170,190,230,.22)'; x.lineWidth = 1;
+  for (const e of [0, 30, 60]) { x.beginPath(); x.arc(c, c, (90 - e) / 90 * r0, 0, Math.PI * 2); x.stroke(); }
+  x.beginPath(); x.moveTo(c - r0, c); x.lineTo(c + r0, c); x.moveTo(c, c - r0); x.lineTo(c, c + r0); x.stroke();
+  x.fillStyle = '#98a3b8'; x.font = '600 12px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('N', c, 8); x.fillText('S', c, size - 8); x.fillText('E', 8, c); x.fillText('W', size - 8, c);
+  for (const p of skyPts) {
+    const [dx, dy] = skyXY(p, r0), s = sats[p.i];
+    const vis = p.lit && skyDark;
+    x.fillStyle = vis ? (s.bright ? '#fff6c8' : '#ffe18a') : 'rgba(170,185,215,.5)';
+    x.beginPath(); x.arc(c + dx, c + dy, s.bright ? 3.6 : vis ? 2.2 : 1.6, 0, Math.PI * 2); x.fill();
+  }
+  const labelled = skyPts.filter(p => p.i === sel || sats[p.i].cat === CAT_IX.stations && /ISS \(|CSS \(/.test(sats[p.i].name) || sats[p.i].bright);
+  x.font = '600 12px Inter, sans-serif'; x.textAlign = 'left';
+  for (const p of labelled) {
+    const [dx, dy] = skyXY(p, r0);
+    if (p.i === sel) { x.strokeStyle = '#ff6a4d'; x.lineWidth = 2; x.beginPath(); x.arc(c + dx, c + dy, 8, 0, Math.PI * 2); x.stroke(); }
+    x.fillStyle = '#e9edf5'; x.fillText(sats[p.i].name.replace(/ \(.*\)/, ''), c + dx + 9, c + dy - 8);
+  }
+}
+skyC.addEventListener('click', e => {
+  const b = skyC.getBoundingClientRect(), c = b.width / 2, r0 = c - 18; let best = -1, bd = 22 * 22;
+  for (const p of skyPts) { const [dx, dy] = skyXY(p, r0), ex = e.clientX - b.left - c - dx, ey = e.clientY - b.top - c - dy, d = ex * ex + ey * ey; if (d < bd) { bd = d; best = p.i; } }
+  if (best >= 0) select(best, true);
+});
+function computePasses(i, from) {
+  const rec = sats[i].rec, out = [], step = 30e3, days = 3; let cur = null, above = 0, samples = 0;
+  for (let t = from; t < from + days * 864e5; t += step) {
+    const jd = jdOf(t), r = SAT.sgp4(rec, (jd - rec.jdsatepoch) * 1440), p = r && r.position;
+    if (!p || !isFinite(p.x)) break;
+    const lk = lookFromEciKm(p.x, p.y, p.z, SAT.gstime(jd)); samples++;
+    if (lk.el > 10) {
+      above++;
+      if (!cur) cur = {start: t, max: lk.el, tmax: t, az0: lk.az, p};
+      else if (lk.el > cur.max) { cur.max = lk.el; cur.tmax = t; cur.p = p; }
+      cur.end = t; cur.az1 = lk.az;
+    } else if (cur) { out.push(cur); cur = null; if (out.length >= 4) break; }
+  }
+  if (cur) out.push(cur);
+  if (samples && above === samples) return {always: true};
+  for (const ps of out) {
+    const s = SAT.sunPos(jdOf(ps.tmax)).rsun, sv = new THREE.Vector3(s.x, s.z, -s.y).normalize();
+    const x = ps.p.x / R, y = ps.p.z / R, z = -ps.p.y / R, a = x * sv.x + y * sv.y + z * sv.z;
+    const shadow = a < 0 && (x - a * sv.x) ** 2 + (y - a * sv.y) ** 2 + (z - a * sv.z) ** 2 < 1;
+    const sunEl = sunElevAt(ps.tmax);
+    ps.state = sunEl > -6 ? 'day' : shadow ? 'shadow' : 'visible';
+  }
+  return {list: out};
+}
+function renderPasses(ms) {
+  const i = sel >= 0 ? sel : byId.get(25544);
+  if (i === undefined) { $('#passTitle').textContent = 'Next passes'; $('#passes').innerHTML = '<li class="note">Pick a satellite to see its passes.</li>'; return; }
+  const res = computePasses(i, ms); passFor = i;
+  $('#passTitle').textContent = `Next passes of ${sats[i].name.replace(/ \(.*\)/, '')}`;
+  passList = res.list || [];
+  if (res.always) { $('#passes').innerHTML = '<li class="note">It stays above this horizon the whole time, like a fixed star in the sky.</li>'; return; }
+  if (!passList.length) { $('#passes').innerHTML = '<li class="note">It doesn\'t rise above 10° here in the next 3 days.</li>'; return; }
+  const tag = {visible: '<span class="tag vis">Visible</span>', shadow: "<span class=\"tag\">In Earth's shadow</span>", day: '<span class="tag">Daylight</span>'};
+  $('#passes').innerHTML = passList.map(p => {
+    const mins = Math.max(1, Math.round((p.end - p.start) / 60e3)), now = p.start <= ms + 1;
+    return `<li class="pass"><b>${now ? 'Now' : esc(fmtPass.format(p.start))}</b>${tag[p.state]}<small>Up to ${Math.round(p.max)}° high · ${mins} min · from ${compass(p.az0)} to ${compass(p.az1)}</small></li>`;
+  }).join('');
+}
+
+// ---------- mobile sheet ----------
+$('#grip').addEventListener('click', () => { const min = $('#side').classList.toggle('min'); $('#grip').setAttribute('aria-expanded', String(!min)); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (picking) endPick(); else if (sel >= 0) deselect(); } });
+
+// ---------- labels ----------
+const labs = new Map();
+function label(key, text, cls) {
+  let el = labs.get(key);
+  if (!el) { el = document.createElement('div'); el.className = 'lab' + (cls ? ' ' + cls : ''); $('#labels').append(el); labs.set(key, el); }
+  if (el.textContent !== text) el.textContent = text;
+  return el;
+}
+const sp = [0, 0];
+function place(el, x, y, z, dy) {
+  const ok = toScreen(x, y, z, sp) && !occluded(x, y, z) && sp[0] > -50 && sp[0] < innerWidth + 50;
+  el.style.display = ok ? '' : 'none';
+  if (ok) el.style.transform = `translate(${Math.round(sp[0] + 10)}px,${Math.round(sp[1] + (dy || -10))}px)`;
+}
+let fixedLabs = [];
+function updateLabels(tr) {
+  mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  for (const i of fixedLabs) {
+    const el = label('s' + i, sats[i].name.replace(/ \(.*\)/, ''));
+    if (!shown[CT[i]] || i === sel) { el.style.display = 'none'; continue; }
+    posAt(i, tr, tmp); place(el, tmp[0], tmp[1], tmp[2]);
+  }
+  const se = label('sel', sel >= 0 ? sats[sel].name : '');
+  if (sel >= 0) { posAt(sel, tr, tmp); ring.position.set(tmp[0], tmp[1], tmp[2]); ring.visible = !occluded(tmp[0], tmp[1], tmp[2]); place(se, tmp[0], tmp[1], tmp[2], -26); }
+  else se.style.display = 'none';
+  const ye = label('you', 'You', 'you');
+  if (obs) { const w = you.getWorldPosition(new THREE.Vector3()); place(ye, w.x, w.y, w.z, -28); } else ye.style.display = 'none';
+}
+
+// ---------- loop ----------
+let last = performance.now(), clockAt = 0;
+const Y = new THREE.Vector3(0, 1, 0);
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 10); last = now;
+  const ms = simNow(), jd = jdOf(ms);
+  earth.rotation.y = SAT.gstime(jd);
+  const s = SAT.sunPos(jd).rsun; sunV.set(s.x, s.z, -s.y).normalize();
+  sun.position.copy(sunV).multiplyScalar(220);
+  let tr = tRel(ms);
+  if (ready) { tr = propagateStep(dt); satU.uT.value = tr; }
+  if (ready && sel >= 0) {
+    posAt(sel, tr, tmp);
+    const target = new THREE.Vector3(tmp[0], tmp[1], tmp[2]);
+    const view = target.clone().normalize().addScaledVector(new THREE.Vector3(AX[sel * 3], AX[sel * 3 + 1], AX[sel * 3 + 2]), 0.35).normalize();
+    if (fly) {
+      const k = Math.min(1, (now - fly.t0) / 1100), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const d1 = Math.max(target.length() + 0.9, Math.min(fly.d0, target.length() * 2.6 * Math.max(1, distFit / 4.5)));
+      const dir = fly.from.clone().normalize().lerp(view, e).normalize();
+      camera.position.copy(dir.multiplyScalar(fly.d0 + (d1 - fly.d0) * e));
+      if (k >= 1) fly = null;
+    } else if (follow) camera.position.copy(view.multiplyScalar(camera.position.length()));
+    if (now - orbitAt > (warp > 60 ? 400 : 3000)) { updateOrbit(ms); orbitAt = now; }
+    if (now - statsAt > 250) { updateStats(ms); statsAt = now; }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  if (ready) updateLabels(tr);
+  if (now - clockAt > 250) {
+    clockAt = now; const d = new Date(ms), live = warp === 1 && Math.abs(ms - Date.now()) < 3000;
+    $('#clock').innerHTML = `${esc(fmtClock.format(d))}<small>${live ? 'now' : esc(fmtDay.format(d))}</small>`;
+  }
+  if (ready && obs && now - skyAt > 600) {
+    skyAt = now;
+    if (!$('#side').classList.contains('min')) updateSky(ms, tr);
+    const want = sel >= 0 ? sel : byId.get(25544);
+    if (passesDirty || want !== passFor || (passList[0] && ms > passList[0].end + 60e3)) { renderPasses(ms); passesDirty = false; }
+  }
+}
+
+window.orbitNow = {camera, controls, earth, sunV, get sats() { return sats; }, select: i => select(i, true), setObserver, setWarp, posAt: i => posAt(i, tRel(simNow()), [0, 0, 0]), simNow};
+// ---------- start ----------
+if (!desktop.matches) { $('#side').classList.add('min'); $('#grip').setAttribute('aria-expanded', 'false'); }
+layout();
+{ const d0 = sunV.clone(); const s = SAT.sunPos(jdOf(Date.now())).rsun; d0.set(s.x, s.z, -s.y).normalize().applyAxisAngle(Y, -0.9); d0.y = 0.32; d0.normalize(); camera.position.copy(d0).multiplyScalar(distFit); }
+requestAnimationFrame(frame);
+loadData().then(() => {
+  buildPoints(); buildChips(); buildPicks();
+  fixedLabs = [25544, 48274].map(id => byId.get(id)).filter(i => i !== undefined);
+  ready = true; layout();
+  try { const o = JSON.parse(localStorage.getItem('orbitnow.obs') || 'null'); if (Array.isArray(o)) setObserver(+o[0], +o[1]); } catch (e) {}
+  $('#loadBar').style.width = '100%'; $('#load').classList.add('done');
+}).catch(err => {
+  $('#loadMsg').textContent = "Couldn't load the satellite data (" + err.message + '). Reload to try again.';
+});
+}
+</script>
+</body>
+</html>

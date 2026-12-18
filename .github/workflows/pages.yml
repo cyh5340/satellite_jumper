@@ -1,0 +1,44 @@
+name: Refresh orbits and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'   # every 6 hours; CelesTrak updates about every 2 hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # On a schedule, a failed download stops the run and the live site keeps its last data.
+      # On a push or a manual run, the site still deploys, using the data file in the repo.
+      - name: Download current orbital data from CelesTrak
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        run: python3 scripts/update_data.py data/objects.csv
+
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp -r index.html tracker lib img data _site/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

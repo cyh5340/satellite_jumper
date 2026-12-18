@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The floor is lava: orbit edition</title>
+<meta name="claude:search" content="A meme game where Earth is lava and you hop between about 18,000 real satellites and pieces of space junk, using today's real orbits, to reach a target like the ISS, Tiangong or Hubble in as few jumps as possible. Each satellite heats up under your feet, so you must keep jumping. Switch between a ride-along chase camera and a zoomed-out globe map. Glowing molten Earth, starfield, arcade HUD.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07040a;--ink:#fff4ea;--mute:#c9b3a6;--lava:#ff5a1f;--gold:#ffc14d;--go:#5dffa0;--line:rgba(255,190,150,.2);--panel:rgba(18,8,6,.78)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Game view: Earth as lava with real satellites. Tap a green satellite to jump to it."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<style>
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.lab{position:absolute;left:0;top:0;font-size:12px;font-weight:700;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(7,4,10,.66);border:1px solid var(--line);will-change:transform}
+.lab.go{color:#06140b;background:var(--go);border-color:transparent}
+.lab.ok{color:var(--go)}
+.lab.tgt{color:#1a1005;background:var(--gold);border-color:transparent;font-size:13px}
+.lab.you{color:#fff;background:var(--lava);border-color:transparent}
+.lab.edge{display:flex;align-items:center;gap:6px}
+.lab.edge i{font-style:normal;display:inline-block}
+#hud{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;pointer-events:none;text-shadow:0 1px 3px #000}
+#hud > *{pointer-events:auto}
+#hud[hidden]{display:none}
+#tgtBox{display:grid;line-height:1.15}
+#tgtBox small{font-size:13px;color:var(--mute);font-weight:600}
+#tgtDist{font:400 clamp(26px,5vw,40px)/1.05 Bungee,Inter,sans-serif;color:var(--gold)}
+#tgtDist span{font:600 14px Inter,sans-serif;color:var(--mute);margin-left:6px}
+#stats{display:flex;gap:16px;align-items:center;font-weight:600}
+#stats b{font:400 22px Bungee,Inter,sans-serif;margin-right:5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(18,8,6,.72);font-weight:700;font-size:14px;text-shadow:none}
+.btn.hot{background:var(--lava);border-color:var(--lava);color:#fff}
+.btn.big{min-height:54px;font-size:17px;padding:0 26px;border-radius:14px}
+#bottom{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+#bottom > *{pointer-events:auto}
+#bottom[hidden]{display:none}
+#heatWrap{flex:1;max-width:520px}
+#heatLbl{font-size:14px;font-weight:700;margin-bottom:6px;text-shadow:0 1px 3px #000;display:flex;justify-content:space-between;gap:10px}
+#heatLbl span{color:var(--mute);font-weight:600}
+#heat{height:12px;border-radius:12px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid var(--line)}
+#heat i{display:block;height:100%;width:0;border-radius:12px;background:linear-gradient(90deg,#ffd36b,#ff7a1f 55%,#ff2a10)}
+#heatWrap.warn #heat{animation:pulse .5s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 18px #ff3d14}}
+#toast{position:fixed;z-index:4;left:50%;top:22%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(7,4,10,.85);border:1px solid var(--line);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:calc(100vw - 32px)}
+#toast.on{opacity:1}
+#flash{position:fixed;inset:0;z-index:5;background:radial-gradient(circle,#ffd36b,#ff4a14 45%,#5a0a00);opacity:0;pointer-events:none;transition:opacity .5s}
+@media (max-width:600px){#hud{padding:10px 12px}#stats{gap:10px;flex-wrap:wrap;justify-content:flex-end}#stats b{font-size:18px}#bottom{flex-wrap:wrap}#heatWrap{flex-basis:100%;order:-1;max-width:none}}
+</style>
+<div id="hud" hidden>
+  <div id="tgtBox"><small id="tgtLbl">Distance to the ISS</small><div id="tgtDist">–</div></div>
+  <div id="stats"><span><b id="jumps" class="num">0</b>jumps</span><span><b id="timer" class="num">0:00</b></span><button class="btn" id="quit">Restart</button></div>
+</div>
+<div id="bottom" hidden>
+  <div id="heatWrap"><div id="heatLbl">Your ride is heating up <span id="heatHint">Tap a green one</span></div><div id="heat"><i id="heatBar"></i></div></div>
+  <button class="btn" id="viewBtn">Map view</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="flash"></div>
+
+<style>
+#screen{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 120%,rgba(255,80,20,.35),rgba(7,4,10,.55) 60%);overflow:auto}
+#screen[hidden]{display:none}
+.card{width:min(560px,100%);text-align:center}
+.card h1{font:400 clamp(40px,9vw,72px)/1 Bungee,Inter,sans-serif;margin:0;color:var(--lava);text-shadow:0 0 30px rgba(255,90,31,.55),0 2px 0 #3a0a00}
+.card h1 small{display:block;font-size:.36em;color:var(--gold);margin-top:10px;text-shadow:none}
+.card h2{font:400 clamp(30px,7vw,48px)/1.05 Bungee,Inter,sans-serif;margin:0 0 8px}
+.card p{margin:12px auto 0;max-width:46ch;color:var(--ink);text-shadow:0 1px 3px #000}
+.card .fine{font-size:13px;color:var(--mute)}
+.picks{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 18px}
+.pick{min-width:140px;min-height:64px;padding:8px 16px;border-radius:14px;border:2px solid var(--line);background:rgba(18,8,6,.75);display:grid;gap:2px}
+.pick b{font-size:17px}
+.pick span{font-size:12px;color:var(--mute)}
+.pick[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,193,77,.2)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.row[hidden]{display:none}
+.score{display:flex;justify-content:center;gap:28px;margin:18px 0 4px}
+.score div{display:grid}
+.score b{font:400 34px Bungee,Inter,sans-serif;color:var(--gold)}
+.score span{font-size:13px;color:var(--mute)}
+#brag{width:100%;margin-top:12px;min-height:80px;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font:14px/1.4 Inter,sans-serif;resize:none}
+</style>
+<div id="screen">
+  <div class="card" id="cardStart">
+    <h1>The floor is lava<small>Orbit edition</small></h1>
+    <p>Earth is the lava. You're standing on one of <b id="countTxt">18,000</b> real satellites and pieces of junk, placed where they are right now, and it's heating up under your feet.</p>
+    <p>Tap a <b style="color:var(--go)">green</b> satellite to jump to it. Reach your target in as few jumps as you can.</p>
+    <div class="picks" id="picks" role="group" aria-label="Choose a target"></div>
+    <button class="btn hot big" id="go" disabled>Loading orbits…</button>
+    <p class="fine">Real orbits from today's data. Time runs 15× fast and you can leap 800 km, so you're basically a giant. Just want to look around? <a href="tracker/" style="color:inherit">Open the live tracker</a>.</p>
+  </div>
+  <div class="card" id="cardEnd" hidden>
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="score" id="endScore"></div>
+    <div class="row"><button class="btn hot big" id="again">Play again</button><button class="btn big" id="menu">Change target</button></div>
+    <div class="row" id="bragRow"><button class="btn" id="copy">Copy my brag</button></div>
+    <textarea id="brag" readonly hidden aria-label="Brag text"></textarea>
+  </div>
+</div>
+
+<script src="lib/vendor.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const R = 6371, DEG = Math.PI / 180;
+const WARP = 15, S = 80 / R, REACH = 800 / R, TMAX = REACH / S, LAVA_R = 1 + 100 / R, HEAT_S = 12, HEAT_FIRST = 20;
+const CATS = {starlink: '#86aef8', constellations: '#c49dff', navigation: '#5fe0c1', comms: '#ffb26b', earth: '#ff7eb0', stations: '#fff1a8', other: '#cfd6e4', junk: '#b9a48c'};
+const CAT_KEYS = Object.keys(CATS);
+const TARGETS = [{id: 25544, name: 'ISS', long: 'the ISS'}, {id: 48274, name: 'Tiangong', long: 'Tiangong'}, {id: 20580, name: 'Hubble', long: 'Hubble'}];
+const hexV = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const fmtKm = u => Math.round(u * R).toLocaleString();
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---------- scene ----------
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setClearColor(0x07040a, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.005, 60);
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, {enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 1.15, maxDistance: 12, rotateSpeed: 0.55, autoRotate: true, autoRotateSpeed: 0.4});
+const sunV = new THREE.Vector3(1, 0, 0);
+const clock0 = performance.now();
+
+const px1 = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
+const earthU = {tDay: {value: px1([40, 40, 40, 255])}, tWater: {value: px1([255, 255, 255, 255])}, uSun: {value: sunV}, uTime: {value: 0}};
+const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 256, 128), new THREE.ShaderMaterial({
+  uniforms: earthU,
+  vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vO;
+    void main(){ vUv = uv; vO = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform sampler2D tDay, tWater; uniform vec3 uSun; uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vO;
+    float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++) { s += a * n3(p); p = p * 2.03 + 0.17; a *= 0.5; } return s; }
+    vec3 ramp(float t){ return t < 0.33 ? mix(vec3(0.08, 0.0, 0.0), vec3(0.62, 0.04, 0.0), t / 0.33)
+                      : t < 0.66 ? mix(vec3(0.62, 0.04, 0.0), vec3(1.0, 0.36, 0.02), (t - 0.33) / 0.33)
+                      : mix(vec3(1.0, 0.36, 0.02), vec3(1.0, 0.86, 0.36), (t - 0.66) / 0.34); }
+    void main(){
+      vec3 n = normalize(vN), v = normalize(cameraPosition - vW), q = normalize(vO);
+      float t = uTime * 0.035;
+      float f = fbm(q * 5.0 + vec3(t, -t * 0.7, t * 0.4));
+      float g = fbm(q * 19.0 + f * 2.2 - vec3(t * 1.7));
+      float water = texture2D(tWater, vUv).r;
+      float lum = dot(texture2D(tDay, vUv).rgb, vec3(0.3, 0.59, 0.11));
+      float plate = fbm(q * 11.0 + vec3(-t * 0.6, t * 0.3, 0.0) + f);
+      float cm = smoothstep(0.5, 0.58, plate);
+      vec3 molten = ramp(clamp(0.25 + 0.6 * f + 0.4 * g, 0.0, 1.0));
+      molten = mix(molten, vec3(0.13, 0.04, 0.03) + ramp(0.5) * 0.12 * g, cm * 0.9) + ramp(0.85) * 0.5 * exp(-pow((plate - 0.5) * 30.0, 2.0));
+      float crack = pow(1.0 - abs(2.0 * fbm(q * 34.0 + f * 1.5) - 1.0), 9.0);
+      float d = dot(n, uSun);
+      vec3 crust = vec3(0.10, 0.055, 0.045) * (0.45 + lum * 1.3) * (0.55 + 0.6 * smoothstep(-0.2, 0.4, d)) + ramp(0.72) * crack * 0.75;
+      vec3 col = mix(crust, molten, smoothstep(0.3, 0.7, water));
+      col += ramp(0.8) * 0.55 * exp(-pow((water - 0.5) * 5.0, 2.0));
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 2.4);
+      col += vec3(1.0, 0.35, 0.08) * rim * 0.45;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+}));
+scene.add(earth);
+const loader = new THREE.TextureLoader();
+[['tDay', 'img/earth-day.jpg'], ['tWater', 'img/earth-water.jpg']].forEach(([k, u]) => loader.load(u, t => { earthU[k].value = t; }));
+
+const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.035, 96, 48), new THREE.ShaderMaterial({
+  side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 vNv; void main(){ vNv = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vNv; void main(){ float i = pow(max(0.0, 0.62 - dot(vNv, vec3(0.0, 0.0, 1.0))), 4.0); gl_FragColor = vec4(vec3(1.0, 0.36, 0.1) * i * 0.8, 1.0); }`
+}));
+scene.add(atmo);
+
+const stars = (() => {
+  const n = 4500, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), b = Math.pow(Math.random(), 4);
+    pos.set([r * Math.cos(th) * 40, u * 40, r * Math.sin(th) * 40], i * 3);
+    sz[i] = 0.7 + b * 3; const k = 0.25 + b * 0.75; col.set([k, k * 0.92, k * 0.9], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  const m = new THREE.ShaderMaterial({uniforms: {uPR: {value: renderer.getPixelRatio()}}, depthWrite: false, transparent: true, vertexColors: true,
+    vertexShader: `uniform float uPR; attribute float aSize; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uPR; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(vC, smoothstep(0.5, 0.1, r)); }`});
+  const s = new THREE.Points(g, m); s.frustumCulled = false; s.renderOrder = -2; scene.add(s); return s;
+})();
+
+const canvasTex = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const sun = new THREE.Sprite(new THREE.SpriteMaterial({map: canvasTex(x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fffbe8'); g.addColorStop(0.2, '#fff2c8'); g.addColorStop(0.4, 'rgba(255,190,110,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}));
+sun.scale.setScalar(7); scene.add(sun);
+const player = new THREE.Sprite(new THREE.SpriteMaterial({sizeAttenuation: false, depthTest: false, transparent: true, map: canvasTex(x => {
+  // a little astronaut, mid-hop
+  x.translate(64, 64); x.rotate(-0.25);
+  x.fillStyle = 'rgba(255,90,31,.28)'; x.beginPath(); x.arc(0, 0, 60, 0, Math.PI * 2); x.fill();
+  x.lineCap = 'round'; x.strokeStyle = '#f3f3f5'; x.lineWidth = 13;
+  x.beginPath(); x.moveTo(-8, 18); x.lineTo(-22, 44); x.moveTo(8, 18); x.lineTo(20, 40); x.stroke();
+  x.beginPath(); x.moveTo(-14, -4); x.lineTo(-34, 8); x.moveTo(14, -4); x.lineTo(34, -16); x.stroke();
+  x.fillStyle = '#ff5a1f'; x.beginPath(); x.roundRect(-17, -12, 34, 38, 10); x.fill();
+  x.fillStyle = '#f3f3f5'; x.beginPath(); x.arc(0, -26, 19, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1a2340'; x.beginPath(); x.ellipse(4, -27, 12, 9, 0, 0, Math.PI * 2); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(8, -30, 4, 2.5, -0.5, 0, Math.PI * 2); x.fill();
+})}));
+player.renderOrder = 10; player.visible = false; scene.add(player);
+const trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({color: '#ffc14d', transparent: true, opacity: 0.8}));
+trail.visible = false; trail.frustumCulled = false; scene.add(trail);
+const tOrbit = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(241 * 3), 3)), new THREE.LineBasicMaterial({color: '#ffc14d', transparent: true, opacity: 0.55}));
+tOrbit.visible = false; tOrbit.frustumCulled = false; scene.add(tOrbit);
+
+// ---------- time ----------
+let anchorSim = Date.now(), anchorReal = performance.now(), baseMs = anchorSim, needFull = true;
+const simNow = () => anchorSim + (performance.now() - anchorReal) * WARP;
+const jdOf = ms => ms / 864e5 + 2440587.5;
+const tRel = ms => (ms - baseMs) / 1000;
+
+// ---------- satellites ----------
+let sats = [], N = 0, ECC = 0, P0, AX, W, T0, CT, ST, BASE, geo, satU, ready = false, rr = 0;
+const byId = new Map();
+function propOne(i, jd, tr) {
+  const rec = sats[i].rec, r = SAT.sgp4(rec, (jd - rec.jdsatepoch) * 1440), p = r && r.position, v = r && r.velocity;
+  if (!p || !isFinite(p.x) || !isFinite(v.x)) { BASE[i] = 4; return; }
+  const px = p.x / R, py = p.z / R, pz = -p.y / R, vx = v.x / R, vy = v.z / R, vz = -v.y / R;
+  const hx = py * vz - pz * vy, hy = pz * vx - px * vz, hz = px * vy - py * vx, hl = Math.hypot(hx, hy, hz), j = i * 3;
+  P0[j] = px; P0[j + 1] = py; P0[j + 2] = pz; AX[j] = hx / hl; AX[j + 1] = hy / hl; AX[j + 2] = hz / hl;
+  W[i] = hl / (px * px + py * py + pz * pz); T0[i] = tr;
+}
+function posAt(i, tr, o) {
+  const j = i * 3, a = W[i] * (tr - T0[i]), c = Math.cos(a), s = Math.sin(a);
+  const vx = P0[j], vy = P0[j + 1], vz = P0[j + 2], kx = AX[j], ky = AX[j + 1], kz = AX[j + 2], d = (kx * vx + ky * vy + kz * vz) * (1 - c);
+  o[0] = vx * c + (ky * vz - kz * vy) * s + kx * d; o[1] = vy * c + (kz * vx - kx * vz) * s + ky * d; o[2] = vz * c + (kx * vy - ky * vx) * s + kz * d;
+  return o;
+}
+function velAt(i, p, o) { const j = i * 3, w = W[i]; o[0] = w * (AX[j + 1] * p[2] - AX[j + 2] * p[1]); o[1] = w * (AX[j + 2] * p[0] - AX[j] * p[2]); o[2] = w * (AX[j] * p[1] - AX[j + 1] * p[0]); return o; }
+function upload(ranges) {
+  for (const [name, k] of [['position', 3], ['aAxis', 3], ['aW', 1], ['aT0', 1]]) {
+    const at = geo.getAttribute(name); at.clearUpdateRanges();
+    if (ranges) for (const [s, n] of ranges) if (n > 0) at.addUpdateRange(s * k, n * k);
+    at.needsUpdate = true;
+  }
+}
+function propagateStep(dt) {
+  const ms = simNow(), jd = jdOf(ms); let tr = tRel(ms);
+  if (Math.abs(tr) > 2e4) { const sh = (ms - baseMs) / 1000; baseMs = ms; tr = 0; for (let i = 0; i < N; i++) T0[i] -= sh; const a = geo.getAttribute('aT0'); a.clearUpdateRanges(); a.needsUpdate = true; }
+  if (needFull) { for (let i = 0; i < N; i++) propOne(i, jd, tr); upload(null); needFull = false; return tr; }
+  const k = Math.min(ECC, Math.ceil(ECC * dt / 0.8)), ranges = [];
+  for (let n = 0; n < k; n++) propOne((rr + n) % ECC, jd, tr);
+  if (rr + k <= ECC) ranges.push([rr, k]); else { ranges.push([rr, ECC - rr]); ranges.push([0, rr + k - ECC]); }
+  rr = (rr + k) % ECC;
+  for (let i = ECC; i < N; i++) propOne(i, jd, tr);
+  ranges.push([ECC, N - ECC]); upload(ranges);
+  return tr;
+}
+function buildPoints() {
+  geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P0, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aAxis', new THREE.BufferAttribute(AX, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aW', new THREE.BufferAttribute(W, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aT0', new THREE.BufferAttribute(T0, 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aCat', new THREE.BufferAttribute(CT, 1));
+  geo.setAttribute('aState', new THREE.BufferAttribute(ST, 1).setUsage(THREE.DynamicDrawUsage));
+  satU = {uT: {value: 0}, uSun: {value: sunV}, uCol: {value: CAT_KEYS.map(k => hexV(CATS[k]))}, uPx: {value: 2.4 * renderer.getPixelRatio()}, uK: {value: 4}, uMax: {value: 2.4}, uBoost: {value: 1}, uTime: {value: 0}};
+  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: satU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uT, uPx, uK, uMax, uBoost, uTime; uniform vec3 uSun; uniform vec3 uCol[8];
+      attribute vec3 aAxis; attribute float aW, aT0, aCat, aState; varying vec3 vC; varying float vA, vRing;
+      void main(){
+        int st = int(aState + 0.5);
+        if (st == 4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+        float a = aW * (uT - aT0), c = cos(a), s = sin(a);
+        vec3 p = position * c + cross(aAxis, position) * s + aAxis * dot(aAxis, position) * (1.0 - c);
+        float al = dot(p, uSun); float lit = (al < 0.0 && length(p - al * uSun) < 1.0) ? 0.0 : 1.0;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        float base = uPx * clamp(uK / -mv.z, 0.8, uMax);
+        vec3 col = uCol[int(aCat + 0.5)] * mix(0.35, 0.85, lit); float al2 = mix(0.4, 0.75, lit); vRing = 0.0;
+        if (st == 1) { col = vec3(0.45, 1.0, 0.65); al2 = 1.0; base = max(base * 1.8, 5.0 * uBoost * uPx / 2.4); }
+        if (st == 2) { col = vec3(0.3, 1.0, 0.55); al2 = 1.0; base = max(base * 2.6, 9.0 * uBoost * uPx / 2.4); vRing = 1.0; }
+        if (st == 3) { col = vec3(1.0, 0.8, 0.3); al2 = 1.0; base = max(base * 3.0, (13.0 + 3.0 * sin(uTime * 6.0)) * uBoost * uPx / 2.4); vRing = 1.0; }
+        gl_PointSize = base; vC = col; vA = al2;
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vA, vRing;
+      void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard;
+        float a = vRing > 0.5 ? max(smoothstep(0.24, 0.1, r), smoothstep(0.07, 0.0, abs(r - 0.42))) : smoothstep(0.5, 0.08, r);
+        gl_FragColor = vec4(vC, a * vA); }`
+  }));
+  pts.frustumCulled = false; scene.add(pts);
+}
+
+// ---------- data ----------
+async function loadData() {
+  const res = await fetch('data/objects.csv');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const total = +res.headers.get('content-length') || 0, go = $('#go');
+  let text;
+  if (res.body && res.body.getReader) {
+    const rd = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; go.textContent = `Loading orbits… ${(got / 1e6).toFixed(1)}${total ? ' / ' + (total / 1e6).toFixed(1) : ''} MB`; }
+    const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    text = new TextDecoder().decode(all);
+  } else text = await res.text();
+  const lines = text.trim().split('\n'); lines.shift();
+  const list = [];
+  for (let s = 0; s < lines.length; s += 2000) {
+    for (const ln of lines.slice(s, s + 2000)) {
+      const f = ln.split(','); if (f.length < 13) continue;
+      try {
+        const rec = SAT.json2satrec({NORAD_CAT_ID: f[0], OBJECT_NAME: f[1], EPOCH: f[3], MEAN_MOTION: f[4], ECCENTRICITY: f[5], INCLINATION: f[6], RA_OF_ASC_NODE: f[7], ARG_OF_PERICENTER: f[8], MEAN_ANOMALY: f[9], BSTAR: f[10], MEAN_MOTION_DOT: f[11], MEAN_MOTION_DDOT: f[12]});
+        const ci = CAT_KEYS.indexOf(f[2]);
+        list.push({id: +f[0], name: f[1], cat: ci < 0 ? CAT_KEYS.indexOf('other') : ci, n: +f[4], e: +f[5], rec});
+      } catch (e) { /* skip malformed element set */ }
+    }
+    go.textContent = `Setting up ${list.length.toLocaleString()} orbits…`;
+    await new Promise(r => setTimeout(r, 0));
+  }
+  list.sort((a, b) => (a.e > 0.02) - (b.e > 0.02));
+  sats = list; N = sats.length; ECC = sats.findIndex(s => s.e > 0.02); if (ECC < 0) ECC = N;
+  P0 = new Float32Array(N * 3); AX = new Float32Array(N * 3); W = new Float32Array(N); T0 = new Float32Array(N); CT = new Float32Array(N); ST = new Float32Array(N); BASE = new Float32Array(N);
+  sats.forEach((s, i) => { CT[i] = s.cat; byId.set(s.id, i); });
+}
+
+// ---------- game state ----------
+let phase = 'menu', mode = 'map', pref = 'ride', tgtDef = TARGETS[0], tgt = -1, plat = -1, flight = null, fall = null;
+let heat = 0, heatMax = HEAT_FIRST, jumps = 0, tStart = 0, tEnd = 0, closest = Infinity, cands = [], reachAt = 0;
+try { pref = localStorage.getItem('lava.mode') === 'map' ? 'map' : 'ride'; } catch (e) {}
+const PP = new THREE.Vector3(), PV = new THREE.Vector3(), tmp = [0, 0, 0], tmpV = [0, 0, 0];
+const best = id => { try { return JSON.parse(localStorage.getItem('lava.best.' + id) || 'null'); } catch (e) { return null; } };
+
+function solve(rx, ry, rz, ux, uy, uz) { // time to intercept a target moving at relative velocity u from relative position r, jumping at speed S
+  const a = ux * ux + uy * uy + uz * uz - S * S, b = 2 * (rx * ux + ry * uy + rz * uz), c = rx * rx + ry * ry + rz * rz;
+  return (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+}
+function segMinR(ax, ay, az, bx, by, bz) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz;
+  const k = Math.max(0, Math.min(1, -(ax * dx + ay * dy + az * dz) / L2));
+  return Math.hypot(ax + dx * k, ay + dy * k, az + dz * k);
+}
+function reachOf(i, tr) {
+  posAt(i, tr, tmp); velAt(i, tmp, tmpV);
+  const rx = tmp[0] - PP.x, ry = tmp[1] - PP.y, rz = tmp[2] - PP.z;
+  if (rx * rx + ry * ry + rz * rz > (REACH + 0.0026 * TMAX) ** 2) return null;
+  const t = solve(rx, ry, rz, tmpV[0] - PV.x, tmpV[1] - PV.y, tmpV[2] - PV.z);
+  if (!(t > 0 && t <= TMAX)) return null;
+  const ix = tmp[0] + tmpV[0] * t, iy = tmp[1] + tmpV[1] * t, iz = tmp[2] + tmpV[2] * t;
+  if (segMinR(PP.x, PP.y, PP.z, ix, iy, iz) < LAVA_R) return null;
+  return {i, t, ix, iy, iz, px: tmp[0], py: tmp[1], pz: tmp[2]};
+}
+function updateReach(tr) {
+  ST.set(BASE); cands = [];
+  if (phase === 'play' && plat >= 0 && !flight && !fall) {
+    posAt(tgt, tr, tmp); const tx = tmp[0], ty = tmp[1], tz = tmp[2];
+    for (let i = 0; i < N; i++) {
+      if (BASE[i] || i === plat) continue;
+      const c = reachOf(i, tr); if (!c) continue;
+      c.d = Math.hypot(c.px - tx, c.py - ty, c.pz - tz); cands.push(c);
+    }
+    cands.sort((a, b) => a.d - b.d);
+    for (const c of cands) ST[c.i] = 1;
+    if (cands[0]) ST[cands[0].i] = 2;
+  }
+  if (tgt >= 0) ST[tgt] = 3;
+  if (plat >= 0) ST[plat] = 4;
+  if (geo) geo.getAttribute('aState').needsUpdate = true;
+}
+function jumpTo(i) {
+  if (phase !== 'play' || flight || fall || plat < 0) return;
+  const tr = tRel(simNow()), c = reachOf(i, tr);
+  if (!c) { toast(i === tgt ? `${tgtDef.name} is out of reach. Get closer first.` : 'Too far. Only green ones are in reach.'); return; }
+  const ts = simNow() / 1000;
+  flight = {t0: ts, t1: ts + c.t, p0: PP.clone(), v: new THREE.Vector3((c.ix - PP.x) / c.t, (c.iy - PP.y) / c.t, (c.iz - PP.z) / c.t), to: i};
+  plat = -1; trail.visible = true; updateReach(tr);
+}
+function land() {
+  plat = flight.to; flight = null; jumps++; heat = 0; heatMax = HEAT_S; trail.visible = false;
+  $('#jumps').textContent = jumps;
+  if (plat === tgt) { win(); return; }
+  const n = sats[plat].name;
+  toast(sats[plat].cat === CAT_KEYS.indexOf('junk') ? `Landed on space junk: ${n}` : `Landed on ${n}`);
+  updateReach(tRel(simNow()));
+}
+function startFall() {
+  fall = {t0: performance.now(), p0: PP.clone()}; plat = -1; updateReach(tRel(simNow()));
+  toast('It melted! You are falling…');
+}
+
+// ---------- flow ----------
+function show(card) { $('#screen').hidden = !card; $('#cardStart').hidden = card !== 'start'; $('#cardEnd').hidden = card !== 'end'; $('#hud').hidden = $('#bottom').hidden = !!card; }
+function renderPicks() {
+  $('#picks').innerHTML = TARGETS.filter(t => byId.has(t.id) || !ready).map(t => {
+    const b = best(t.id);
+    return `<button class="pick" data-id="${t.id}" aria-pressed="${t === tgtDef}"><b>${t.name}</b><span>${b ? `Best: ${b.jumps} jumps, ${fmtT(b.time)}` : 'Not reached yet'}</span></button>`;
+  }).join('');
+}
+$('#picks').addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b) return; tgtDef = TARGETS.find(t => t.id === +b.dataset.id); renderPicks(); });
+function start() {
+  tgt = byId.get(tgtDef.id); if (tgt === undefined) return;
+  BASE.fill(0);
+  sats.forEach((s, i) => { if (s.cat === CAT_KEYS.indexOf('stations') && i !== tgt) BASE[i] = 4; });
+  needFull = true; propagateStep(0);
+  const tr = tRel(simNow()); posAt(tgt, tr, tmp); const tx = tmp[0], ty = tmp[1], tz = tmp[2];
+  const pool = [];
+  for (let i = 0; i < N; i++) if (!BASE[i] && sats[i].cat === 0) { posAt(i, tr, tmp); const d = Math.hypot(tmp[0] - tx, tmp[1] - ty, tmp[2] - tz) * R; if (d > 9000 && d < 13000) pool.push(i); }
+  for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
+  plat = pool[0] ?? sats.findIndex((s, i) => !BASE[i] && s.cat === 0);
+  for (const i of pool.slice(0, 40)) { plat = i; posAt(i, tr, tmp); PP.fromArray(tmp); velAt(i, tmp, tmpV); PV.fromArray(tmpV); phase = 'play'; updateReach(tr); if (cands.length >= 4) break; }
+  phase = 'play'; flight = fall = null; heat = 0; heatMax = HEAT_FIRST; jumps = 0; closest = Infinity; tStart = performance.now();
+  $('#jumps').textContent = '0'; $('#tgtLbl').textContent = `Distance to ${tgtDef.long}`;
+  player.visible = true; tOrbitAt = 0; tOrbit.visible = true;
+  posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
+  fwdS.copy(PV).normalize(); upS.copy(PP).normalize();
+  updateReach(tr); setMode(pref, true); show(null);
+  toast(`Reach ${tgtDef.long}. Tap a green satellite to jump.`, 2600);
+}
+function finish(won) {
+  phase = won ? 'won' : 'lost'; tEnd = performance.now(); updateReach(tRel(simNow()));
+  const secs = (tEnd - tStart) / 1000;
+  setTimeout(() => {
+    $('#endTitle').textContent = won ? `You reached ${tgtDef.long}!` : 'You fell into the lava';
+    $('#endTitle').style.color = won ? 'var(--gold)' : 'var(--lava)';
+    const prev = best(tgtDef.id);
+    let rec = false;
+    if (won && (!prev || jumps < prev.jumps || (jumps === prev.jumps && secs < prev.time))) { rec = true; try { localStorage.setItem('lava.best.' + tgtDef.id, JSON.stringify({jumps, time: secs})); } catch (e) {} }
+    $('#endText').textContent = won ? (rec ? 'New personal best. The floor never touched you.' : `Your best is still ${prev.jumps} jumps.`)
+      : `Your satellite melted under you. Closest you got to ${tgtDef.long}: ${Math.round(closest * R).toLocaleString()} km.`;
+    $('#endScore').innerHTML = `<div><b>${jumps}</b><span>jumps</span></div><div><b>${fmtT(secs)}</b><span>time</span></div>`;
+    $('#bragRow').hidden = !won; $('#brag').hidden = true;
+    $('#brag').value = `I hopped across ${jumps} real satellites to reach ${tgtDef.long} in ${fmtT(secs)} without touching the lava. The floor is lava: orbit edition.`;
+    show('end');
+  }, won ? 900 : 300);
+}
+function win() { toast(`You made it to ${tgtDef.long}!`, 2000); finish(true); }
+$('#go').addEventListener('click', start);
+$('#again').addEventListener('click', start);
+$('#menu').addEventListener('click', () => { phase = 'menu'; player.visible = false; trail.visible = false; tOrbit.visible = false; plat = -1; tgt = -1; updateReach(0); renderPicks(); setMode('map', true, true); show('start'); });
+$('#quit').addEventListener('click', start);
+$('#copy').addEventListener('click', () => {
+  const t = $('#brag').value;
+  navigator.clipboard.writeText(t).then(() => { $('#copy').textContent = 'Copied'; }).catch(() => { $('#brag').hidden = false; $('#brag').select(); $('#copy').textContent = 'Select and copy the text below'; });
+});
+
+// ---------- views ----------
+let rideYaw = 0, ridePitch = 0.32, rideDist = 0.045;
+const fwdS = new THREE.Vector3(1, 0, 0), upS = new THREE.Vector3(0, 1, 0);
+function setMode(m, quiet, menu) {
+  mode = m; if (!menu) { pref = m; try { localStorage.setItem('lava.mode', m); } catch (e) {} }
+  $('#viewBtn').textContent = m === 'ride' ? 'Map view' : 'Ride view';
+  controls.enabled = m === 'map';
+  camera.near = m === 'ride' ? 0.0004 : 0.005; camera.updateProjectionMatrix();
+  satU && (satU.uK.value = m === 'ride' ? 0.12 : 4, satU.uMax.value = m === 'ride' ? 6 : 2.4, satU.uBoost.value = m === 'ride' ? 1.8 : 1);
+  player.scale.setScalar(m === 'ride' ? 0.075 : 0.055);
+  if (m === 'map') { controls.autoRotate = !!menu; camera.up.set(0, 1, 0); const fit = 1.2 / Math.sin(Math.atan(Math.tan(25 * DEG) * Math.min(1, camera.aspect) * 0.9)); camera.position.copy(menu ? camera.position : PP).normalize().multiplyScalar(Math.max(2.6, fit)); controls.target.set(0, 0, 0); controls.update(); }
+  else { rideYaw = 0; ridePitch = 0.32; }
+  if (!quiet) toast(m === 'ride' ? 'Ride view: drag to look around' : 'Map view: drag to spin the globe', 1400);
+}
+$('#viewBtn').addEventListener('click', () => setMode(mode === 'ride' ? 'map' : 'ride'));
+addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') { if (phase === 'play') setMode(mode === 'ride' ? 'map' : 'ride'); } });
+
+// ---------- input ----------
+const ptrs = new Map(); let down = null, pinch0 = 0;
+canvas.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  down = ptrs.size === 1 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (mode === 'ride' && phase !== 'menu') {
+    if (ptrs.size === 1) { rideYaw -= (e.clientX - p.x) * 0.006; ridePitch = Math.max(-0.6, Math.min(1.45, ridePitch + (e.clientY - p.y) * 0.005)); }
+    else if (ptrs.size === 2) { p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) rideDist = Math.max(0.008, Math.min(0.4, rideDist * pinch0 / d)); pinch0 = d; return; }
+  }
+  p.x = e.clientX; p.y = e.clientY;
+});
+const endPtr = e => {
+  ptrs.delete(e.pointerId);
+  if (!down || e.type !== 'pointerup') { down = null; return; }
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
+  if (moved < 8 && dt < 600) tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 16 : 30);
+};
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { if (mode === 'ride' && phase !== 'menu') { e.preventDefault(); rideDist = Math.max(0.008, Math.min(0.4, rideDist * Math.exp(e.deltaY * 0.0012))); } }, {passive: false});
+
+const mvp = new THREE.Matrix4(), sp = [0, 0];
+function toScreen(x, y, z, out) {
+  const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15]; if (cw <= 0) return false;
+  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * innerWidth;
+  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * innerHeight; return true;
+}
+function occluded(x, y, z) {
+  const c = camera.position, dx = x - c.x, dy = y - c.y, dz = z - c.z, L = Math.hypot(dx, dy, dz);
+  const b = (c.x * dx + c.y * dy + c.z * dz) / L, disc = b * b - (c.lengthSq() - 1); if (disc < 0) return false;
+  const t = -b - Math.sqrt(disc); return t > 0 && t < L;
+}
+function tap(cx, cy, rad) {
+  if (phase !== 'play' || !ready) return;
+  mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const tr = tRel(simNow()); let bestI = -1, bd = rad * rad, bestPri = 0;
+  const consider = (i, pri, slack) => {
+    posAt(i, tr, tmp); if (!toScreen(tmp[0], tmp[1], tmp[2], sp) || occluded(tmp[0], tmp[1], tmp[2])) return;
+    const d2 = (sp[0] - cx) ** 2 + (sp[1] - cy) ** 2;
+    if (d2 < bd * slack && (pri > bestPri || d2 < bd)) { bestI = i; bd = Math.min(bd, d2); bestPri = Math.max(bestPri, pri); }
+  };
+  consider(tgt, 3, 2.2);
+  for (const c of cands) consider(c.i, 2, 1.8);
+  if (bestI < 0) for (let i = 0; i < N; i++) if (!BASE[i] && i !== plat) consider(i, 1, 1);
+  if (bestI >= 0) jumpTo(bestI);
+}
+
+// ---------- labels & toast ----------
+const labs = new Map();
+function lab(key, text, cls) {
+  let el = labs.get(key);
+  if (!el) { el = document.createElement('div'); $('#labels').append(el); labs.set(key, el); }
+  const c = 'lab' + (cls ? ' ' + cls : ''); if (el.className !== c) el.className = c;
+  if (el.dataset.t !== text) { el.dataset.t = text; el.innerHTML = text; }
+  return el;
+}
+function place(el, x, y, z, dy, dx) {
+  const ok = toScreen(x, y, z, sp) && !occluded(x, y, z) && sp[0] > -40 && sp[0] < innerWidth + 40 && sp[1] > -20 && sp[1] < innerHeight + 20;
+  el.style.display = ok ? '' : 'none';
+  if (ok) el.style.transform = `translate(${Math.round(sp[0] + (dx ?? 12))}px,${Math.round(sp[1] + (dy ?? -10))}px)`;
+  return ok;
+}
+function updateLabels(tr) {
+  mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const shown = new Set();
+  if (!$('#screen').hidden) { for (const el of labs.values()) el.style.display = 'none'; return; }
+  if (phase !== 'menu' && tgt >= 0) {
+    posAt(tgt, tr, tmp); shown.add('tgt');
+    let el = labs.get('tgt');
+    if (!el) { el = document.createElement('div'); el.className = 'lab tgt edge'; el.innerHTML = '<i>➜</i><span></span>'; $('#labels').append(el); labs.set('tgt', el); }
+    const inReach = cands.some(c => c.i === tgt), arrow = el.firstChild, txt = el.lastChild;
+    if (place(el, tmp[0], tmp[1], tmp[2], -30)) {
+      arrow.style.display = 'none';
+      const t = `${tgtDef.name}${inReach ? ' · in reach, tap it!' : ''}`; if (txt.textContent !== t) txt.textContent = t;
+    } else { // pin to the screen edge, pointing toward the target
+      const e = mvp.elements, x = tmp[0], y = tmp[1], z = tmp[2], cw = e[3] * x + e[7] * y + e[11] * z + e[15];
+      let nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
+      if (cw < 0) { nx = -nx; ny = -ny; }
+      const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
+      const sx = (0.5 + Math.cos(ang) * k * 0.5) * innerWidth, sy = (0.5 + Math.sin(ang) * k * 0.5) * innerHeight;
+      arrow.style.display = ''; arrow.style.transform = `rotate(${ang.toFixed(2)}rad)`;
+      if (txt.textContent !== tgtDef.name) txt.textContent = tgtDef.name;
+      el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(innerWidth - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(innerHeight - 110, Math.max(70, sy - 12)))}px)`;
+    }
+  }
+  if (phase === 'play' && !flight && !fall) {
+    const n = mode === 'ride' ? 4 : 1;
+    cands.filter(c => c.i !== tgt).slice(0, n).forEach((c, k) => {
+      posAt(c.i, tr, tmp); const key = 'c' + k; shown.add(key);
+      place(lab(key, `${fmtKm(c.d)} km${k === 0 ? ' · closest' : ''}`, k === 0 ? 'go' : 'ok'), tmp[0], tmp[1], tmp[2]);
+    });
+  }
+  if (mode === 'map' && phase !== 'menu' && player.visible) { shown.add('you'); place(lab('you', 'You', 'you'), PP.x, PP.y, PP.z, -34, -48); }
+  for (const [k, el] of labs) if (!shown.has(k)) el.style.display = 'none';
+}
+let toastT = 0;
+function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 1700); }
+
+// ---------- layout ----------
+function layout() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', layout);
+
+// ---------- loop ----------
+let last = performance.now(), tOrbitAt = 0, hudAt = 0;
+function updateTargetOrbit(ms) {
+  const rec = sats[tgt].rec, P = 1440 / sats[tgt].n * 60e3, arr = tOrbit.geometry.getAttribute('position').array;
+  for (let k = 0; k <= 240; k++) { const r = SAT.sgp4(rec, (jdOf(ms + P * k / 240) - rec.jdsatepoch) * 1440), p = r && r.position; if (p && isFinite(p.x)) { arr[k * 3] = p.x / R; arr[k * 3 + 1] = p.z / R; arr[k * 3 + 2] = -p.y / R; } }
+  tOrbit.geometry.getAttribute('position').needsUpdate = true;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 0.25); last = now;
+  const ms = simNow(), jd = jdOf(ms);
+  earth.rotation.y = SAT.gstime(jd);
+  const s = SAT.sunPos(jd).rsun; sunV.set(s.x, s.z, -s.y).normalize();
+  earthU.uTime.value = (now - clock0) / 1000;
+  let tr = tRel(ms);
+  if (ready) { tr = propagateStep(dt); satU.uT.value = tr; satU.uTime.value = earthU.uTime.value; }
+
+  if (ready && phase !== 'menu') {
+    if (flight) {
+      const ts = ms / 1000, k = Math.min(1, (ts - flight.t0) / (flight.t1 - flight.t0));
+      posAt(flight.to, tr, tmp);
+      const sx = flight.p0.x + flight.v.x * (ts - flight.t0), sy = flight.p0.y + flight.v.y * (ts - flight.t0), sz = flight.p0.z + flight.v.z * (ts - flight.t0);
+      const b = k < 0.6 ? 0 : ((k - 0.6) / 0.4) ** 2;
+      PP.set(sx + (tmp[0] - sx) * b, sy + (tmp[1] - sy) * b, sz + (tmp[2] - sz) * b); PV.copy(flight.v);
+      const ta = trail.geometry.getAttribute('position').array; ta.set([flight.p0.x, flight.p0.y, flight.p0.z, PP.x, PP.y, PP.z]); trail.geometry.getAttribute('position').needsUpdate = true;
+      if (k >= 1) land();
+    } else if (fall) {
+      const k = Math.min(1, (now - fall.t0) / 2400), r0 = fall.p0.length();
+      PP.copy(fall.p0).normalize().multiplyScalar(r0 + (0.998 - r0) * k * k);
+      if (phase === 'play') {
+        if (k > 0.85) $('#flash').style.opacity = String((k - 0.85) / 0.15);
+        if (k >= 1) { finish(false); fall = null; setTimeout(() => { $('#flash').style.opacity = '0'; }, 700); }
+      }
+    } else if (plat >= 0) {
+      posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
+      if (phase === 'play') { heat += dt / heatMax; if (heat >= 1) startFall(); }
+    }
+    if (phase === 'play') {
+      posAt(tgt, tr, tmp); closest = Math.min(closest, Math.hypot(tmp[0] - PP.x, tmp[1] - PP.y, tmp[2] - PP.z));
+      if (!flight && !fall && now - reachAt > 100) { reachAt = now; updateReach(tr); }
+    }
+    player.position.copy(PP);
+    if (now - tOrbitAt > 3000) { tOrbitAt = now; updateTargetOrbit(ms); }
+  }
+
+  if (mode === 'ride' && phase !== 'menu' && ready) {
+    const up = PP.clone().normalize(), f = PV.clone().addScaledVector(up, -PV.dot(up));
+    if (f.lengthSq() > 1e-12) fwdS.lerp(f.normalize(), 1 - Math.exp(-dt * 3)).normalize();
+    upS.lerp(up, 1 - Math.exp(-dt * 6)).normalize();
+    const fw = fwdS.clone().addScaledVector(upS, -fwdS.dot(upS)).normalize(), right = new THREE.Vector3().crossVectors(fw, upS);
+    const dir = fw.clone().multiplyScalar(-Math.cos(rideYaw)).addScaledVector(right, Math.sin(rideYaw)).multiplyScalar(Math.cos(ridePitch)).addScaledVector(upS, Math.sin(ridePitch));
+    camera.position.copy(PP).addScaledVector(dir, rideDist);
+    camera.up.copy(upS);
+    camera.lookAt(PP.clone().addScaledVector(fw, rideDist * 0.55).addScaledVector(upS, -rideDist * 0.1));
+  } else controls.update();
+  stars.position.copy(camera.position); sun.position.copy(camera.position).addScaledVector(sunV, 45);
+  atmo.visible = mode === 'map' && camera.position.length() > 1.04;
+  player.visible = phase !== 'menu' && phase !== 'lost' && ready && (mode === 'ride' || !occluded(PP.x, PP.y, PP.z));
+  renderer.render(scene, camera);
+  if (ready) updateLabels(tr);
+
+  if (phase === 'play' && now - hudAt > 100) {
+    hudAt = now;
+    posAt(tgt, tr, tmp);
+    $('#tgtDist').innerHTML = `${fmtKm(Math.hypot(tmp[0] - PP.x, tmp[1] - PP.y, tmp[2] - PP.z))}<span>km</span>`;
+    $('#timer').textContent = fmtT((now - tStart) / 1000);
+    const h = flight ? 0 : fall ? 1 : heat;
+    $('#heatBar').style.width = Math.min(100, h * 100) + '%';
+    $('#heatWrap').classList.toggle('warn', h > 0.7 && !flight);
+    $('#heatHint').textContent = flight ? 'Mid-air…' : fall ? '' : cands.length ? `${cands.length} in reach` : 'None in reach yet';
+  }
+}
+
+window.lava = {get cands() { return cands; }, get tgt() { return tgt; }, get phase() { return phase; }, get flight() { return !!flight; }, jumpTo, setMode};
+// ---------- start ----------
+layout();
+camera.position.set(0.6, 0.9, 3.2); setMode('map', true, true);
+requestAnimationFrame(frame);
+renderPicks();
+loadData().then(() => {
+  buildPoints(); setMode('map', true, true);
+  $('#countTxt').textContent = N.toLocaleString();
+  ready = true; renderPicks();
+  const go = $('#go'); go.disabled = false; go.textContent = 'Start';
+}).catch(err => { $('#go').textContent = "Couldn't load orbits. Reload to retry."; console.error(err); });
+}
+</script>
+</body>
+</html>
