@@ -320,12 +320,20 @@ function createEVA(renderer) {
   screen.addEventListener('dblclick',e=>{
     if(e.target===screen){orbit=0;elevation=.18;zoom=1;}
   });
-  // Jumps: crouch and spring off the deck, dive head first along the arc, swing the legs under and come down feet
-  // first onto the next deck. The game flies the arc; this draws both satellites where they really are, so the one
-  // left behind falls away and the next one grows out of the distance.
+  // Jumps: turn to the next satellite, crouch and push off toward it, glide head first along the straight line the
+  // game flies, swing the legs under and land feet first on the next deck. Both satellites are drawn where they really
+  // are, so the one left behind falls away and the next one grows out of the distance.
   const PIV=new V(0,1.05,0), LOC=new V(0,1.024,0), FWD=new V(0,0,-1), Y=new V(0,1,0);
   const upright=new T.Quaternion(), dive=new T.Quaternion(), m4=new T.Matrix4(), dv=new V(), hx=new V(), fz=new V(), at=new V(), size=new V(), shade=new T.Color();
   const smooth=(a,b,x)=>{const u=T.MathUtils.clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
+  // Near a deck the astronaut stays level with it rather than cutting through it: when the line to the next satellite
+  // dips below the deck being left, or rises into the next one from below, that satellite is drawn lower by the
+  // difference, fading to where it really is between 8 and 20 m away.
+  const lv=new V(), lu=new V();
+  function level(p,q){ // p: a satellite's position in this frame, metres; q: its heading
+    const h=-p.dot(lu.copy(Y).applyQuaternion(q)); // how far above its deck's plane the astronaut is
+    return h<0?lv.copy(p).addScaledVector(lu,h*(1-smooth(8,20,p.length()))):p;
+  }
   // A far satellite is drawn nearer and smaller on the same line of sight, which looks the same, and never less
   // than MIN radians across: at hundreds of kilometres a real one is far below a pixel.
   const NEAR=60, MIN=.06, SPAN=19.6;
@@ -347,8 +355,8 @@ function createEVA(renderer) {
     previous=!!jump;
     const impact=Math.max(0,1-(t-landing)*2.8);
     const breath=Math.sin(t*1.64);
-    // push: crouch then spring (the game starts the flight at k=.12); glide: arms ahead; tuck: legs swing under.
-    const push=jump&&k<.12?Math.sin(PI*k/.12):0, glide=jump?smooth(.1,.3,k)*(1-smooth(.6,.7,k)):0;
+    // push: crouch, then straighten as the game starts the flight at k=.12; glide: arms ahead; tuck: legs swing under.
+    const push=jump?smooth(0,.08,k)*(1-smooth(.1,.16,k)):0, glide=jump?smooth(.1,.3,k)*(1-smooth(.6,.7,k)):0;
     const tuck=jump?Math.sin(PI*smooth(.62,.88,k)):0, brace=jump?smooth(.84,.98,k):0;
     torso.position.y=.91+.004*breath-.095*impact-.12*push;
     torso.rotation.x=.036+.008*breath+.18*impact+.35*push-.1*glide+.4*tuck;
@@ -391,8 +399,8 @@ function createEVA(renderer) {
     if(deck) bus.quaternion.copy(deck).multiply(Q29); else bus.rotation.set(0,-.36,0);
     bus.position.set(0,0,0); bus.scale.setScalar(1);
     if(jump){
-      bus.scale.setScalar(far(jump.a,bus.position));
-      busB.quaternion.copy(jump.qb).multiply(Q29); busB.scale.setScalar(far(jump.b,busB.position));
+      bus.scale.setScalar(far(level(jump.a,deck),bus.position));
+      busB.quaternion.copy(jump.qb).multiply(Q29); busB.scale.setScalar(far(level(jump.b,jump.qb),busB.position));
     }
     icons.forEach(im=>im.count=Math.min(others.length,MAXI));
     for(let i=0;i<icons[0].count;i++){

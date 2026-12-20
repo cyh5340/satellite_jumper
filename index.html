@@ -195,14 +195,11 @@ const ORBITS = {
   low: {name: 'Low Earth orbit', alt: 'up to 2,000 km', reach: 800, from: [9000, 13000], fit: 1.2, lift: 0, start: s => s.cat === 0, dest: s => s.n > 11.25 && s.cat !== CAT_KEYS.indexOf('junk')},
   geo: {name: 'Geostationary', alt: '35,786 km', reach: 4000, from: [25000, 35000], fit: 7, lift: 0.5, start: GEO, dest: GEO, linked: true}
 };
-// Jumps fly an arc between the two satellites as they move. It climbs ARC(b) times as fast as it crosses, b being the
-// sine of the straight line's angle above the horizontal, so it leaves the first deck upward and comes down onto the
-// next from above, at least 26° above the deck either way, and is flattest for level jumps, which keeps the next
-// satellite in view ahead.
+// Jumps fly straight from one satellite to the other as they move: in free fall nothing bends the line you push off
+// along. (eva.js keeps the astronaut level with a deck it passes close to, rather than cutting through it.)
 // ease spaces it out: metres flown at progress k (0-1) of a jump D metres long. It grows exponentially out of one
 // satellite and shrinks the same way into the next, so each doubling of the distance takes as long and both ends move
 // at a few metres a second. Leaving takes the first 35%, as there is little to see once the deck has dropped away.
-const ARC = b => 0.5 + Math.abs(b);
 const ease = (k, D) => { const L = Math.log1p(D / 0.6), f = u => 0.3 * Math.expm1(L * u); return k < 0.35 ? f(k / 0.35) : D - f((1 - k) / 0.65); };
 const fmtKm = u => Math.round(u * R).toLocaleString();
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -487,9 +484,7 @@ const fa = [0, 0, 0], fb = [0, 0, 0];
 function flightAt(k, tr, out) { // sets out to where the jump is at progress k and time tr, and fa and fb to its ends
   posAt(flight.from, tr, fa); posAt(flight.to, tr, fb);
   const s = ease(Math.max(0, (k - 0.12) / 0.88), flight.D) / flight.D; // the first 12% is the crouch and push
-  const dx = fb[0] - fa[0], dy = fb[1] - fa[1], dz = fb[2] - fa[2], mx = fa[0] + fb[0], my = fa[1] + fb[1], mz = fa[2] + fb[2]; // m: up, at mid-jump
-  const d = Math.hypot(dx, dy, dz), m = Math.hypot(mx, my, mz), h = ARC((dx * mx + dy * my + dz * mz) / (d * m)) * s * (1 - s) * d / m;
-  out.set(fa[0] + dx * s + mx * h, fa[1] + dy * s + my * h, fa[2] + dz * s + mz * h);
+  out.set(fa[0] + (fb[0] - fa[0]) * s, fa[1] + (fb[1] - fa[1]) * s, fa[2] + (fb[2] - fa[2]) * s);
 }
 function land() {
   plat = flight.to; flight = null; jumps++; presence.publish(); trail.visible = false;
@@ -860,7 +855,7 @@ function frame(now) {
   if (ready && phase !== 'menu') {
     if (flight) {
       const dur = flight.t1 - flight.t0, k = Math.max(0, Math.min(1, (ms / 1000 - flight.t0) / dur)), ta = trail.geometry.getAttribute('position');
-      for (let j = 0; j < 32; j++) { flightAt(k * j / 31, tr - k * (1 - j / 31) * dur, PP); ta.setXYZ(j, PP.x, PP.y, PP.z); } // the arc so far
+      for (let j = 0; j < 32; j++) { flightAt(k * j / 31, tr - k * (1 - j / 31) * dur, PP); ta.setXYZ(j, PP.x, PP.y, PP.z); } // the path so far
       ta.needsUpdate = true;
       flight.k = k; flightAt(k, tr, PP);
       if (k >= 1) land();

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import * as SAT from 'satellite.js';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const {ORBITS, ARC, ease} = new Function(html.match(/const CAT_KEYS[\s\S]*?\n\};/)[0] + html.match(/const ARC = .+;$/m)[0] + html.match(/const ease = .+;$/m)[0] + 'return {ORBITS, ARC, ease};')();
+const {ORBITS, ease} = new Function(html.match(/const CAT_KEYS[\s\S]*?\n\};/)[0] + html.match(/const ease = .+;$/m)[0] + 'return {ORBITS, ease};')();
 const rows = fs.readFileSync(new URL('../data/objects.csv', import.meta.url), 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
 const when = new Date(rows.map(f => f[3]).sort()[rows.length >> 1].slice(0, 19) + 'Z'); // median epoch of the data
 
@@ -30,18 +30,27 @@ test('the geostationary belt links up at its reach, with enough starts for every
   }
 });
 
-test('a jump spans the gap exactly, eases out of one deck and into the next, and arcs above both', () => {
+test('a jump spans the gap exactly and eases out of one deck and into the next', () => {
   for (const D of [2e3, 1.4e5, 8e5, 4e6]) { // metres
     let last = -1;
     for (let i = 0; i <= 1000; i++) { const x = ease(i / 1000, D); assert.ok(x >= last, `D=${D}: goes back at k=${i / 1000}`); last = x; }
     assert.equal(ease(0, D), 0); assert.ok(Math.abs(ease(1, D) - D) < 1e-6 * D);
     assert.ok(ease(0.02, D) < 2 && D - ease(0.97, D) < 2, `D=${D}: the ends go by too fast`);
   }
-  // Leaving at slope ARC above the line to the next satellite, which is b above the horizontal: the angle above the
-  // deck, here and (mirrored) on landing, for any b.
-  for (let b = -89; b <= 89; b++) {
-    const r = b * Math.PI / 180, k = ARC(Math.sin(r)), up = Math.atan2(Math.sin(r) + k, Math.cos(r)), down = Math.atan2(k - Math.sin(r), Math.cos(r));
-    assert.ok(Math.min(up, down) > 26 * Math.PI / 180, `a jump ${b}° above the horizontal leaves or lands at a shallow angle`);
+});
+
+test('a straight jump never cuts through the deck it leaves or the one it lands on', async () => {
+  const THREE = await import('three'), D = Math.PI / 180, eva = fs.readFileSync(new URL('../eva.js', import.meta.url), 'utf8');
+  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const level = new Function('V', 'Y', 'smooth', eva.match(/const lv=[\s\S]*?\n  \}/)[0] + '\nreturn level;')(THREE.Vector3, new THREE.Vector3(0, 1, 0), smooth);
+  for (const tilt of [0, 0.4, 1.1]) for (let b = -40; b <= 40; b += 5) {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.6, 0, 0.8), tilt), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    const dir = new THREE.Vector3(Math.cos(b * D), Math.sin(b * D), 0).applyQuaternion(q); // the line, b° above this deck's plane
+    for (let x = 0; x <= 30; x += 0.25) for (const p of [dir.clone().multiplyScalar(-x), dir.clone().multiplyScalar(x)]) { // a deck left behind, one ahead
+      const drawn = level(p, q).clone();
+      if (x <= 8) assert.ok(-drawn.dot(up) > -1e-9, `${b}° from a deck, ${x} m away: the astronaut is ${(-drawn.dot(up)).toFixed(2)} m below it`);
+      if (x >= 20) assert.ok(drawn.distanceTo(p) < 1e-9, `${b}° from a deck, ${x} m away: it is not drawn where it is`);
+    }
   }
 });
 
