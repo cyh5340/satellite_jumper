@@ -32,9 +32,17 @@ jobs:
         run: python3 scripts/update_data.py data/objects.csv
 
       - name: Collect site files
+        env:
+          MULTIPLAYER_URL: ${{ vars.MULTIPLAYER_URL }}
         run: |
           mkdir _site
-          cp -r index.html tracker lib img data _site/
+          cp -r index.html presence.js eva.js earth.js tracker lib img data _site/
+          python3 - <<'PY'
+          import html, os, pathlib
+          page = pathlib.Path('_site/index.html')
+          url = html.escape(os.environ['MULTIPLAYER_URL'])
+          page.write_text(page.read_text().replace('name="multiplayer" content=""', f'name="multiplayer" content="{url}"'))
+          PY
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

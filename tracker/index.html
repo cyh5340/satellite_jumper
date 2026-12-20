@@ -30,6 +30,7 @@ button{cursor:pointer}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .lab{position:absolute;left:0;top:0;font-size:12px;font-weight:600;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(4,6,11,.62);border:1px solid var(--line);will-change:transform}
 .lab.you{color:#fff;background:var(--acc);border-color:transparent}
+.lab.sky{background:none;border-color:transparent;color:#cdd6e8;font-weight:500;font-size:11px}
 #tip{position:fixed;z-index:5;pointer-events:none;font-size:13px;padding:4px 9px;border-radius:7px;background:rgba(4,6,11,.85);border:1px solid var(--line)}
 #top{position:fixed;top:0;left:0;z-index:2;max-width:560px;padding:20px 22px 0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 18px rgba(0,0,0,.9)}
 #top .live{pointer-events:auto}
@@ -174,7 +175,7 @@ dd small{font:500 13px Inter,sans-serif;color:var(--mute);display:block;margin-t
       </div>
     </section>
 
-    <p id="srcNote">Orbital elements from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, <span id="dataDate">refreshed every few hours</span>. Positions are computed with the SGP4 model in your browser. Earth imagery: NASA Blue Marble and Black Marble. Want a challenge? <a href="../">Play The floor is lava: orbit edition</a>.</p>
+    <p id="srcNote">Orbital elements from <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>, <span id="dataDate">refreshed every few hours</span>. Positions are computed with the SGP4 model in your browser. Earth imagery: NASA Blue Marble, Black Marble and GEBCO relief; live clouds from <a href="https://clouds.matteason.co.uk/" target="_blank" rel="noopener">Live Cloud Maps</a> (contains modified EUMETSAT data), or <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>'s map (CC BY 4.0) if it cannot load; aurora forecast: NOAA SWPC; Milky Way: NASA SVS; stars: Yale Bright Star Catalogue; Moon and planets computed from JPL's orbital elements. Want a challenge? <a href="../">Play The floor is lava: orbit edition</a>.</p>
   </div>
 </aside>
 
@@ -192,6 +193,7 @@ dd small{font:500 13px Inter,sans-serif;color:var(--mute);display:block;margin-t
 <div id="load"><p id="loadMsg">Loading satellites…</p><div class="bar"><i id="loadBar"></i></div></div>
 
 <script src="../lib/vendor.js"></script>
+<script src="../earth.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -217,72 +219,16 @@ const fine = matchMedia('(pointer:fine)');
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-renderer.setClearColor(0x04060b, 1);
+renderer.setClearColor(0x000000, 1);
+renderer.toneMapping = THREE.NeutralToneMapping;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, {enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 1.18, maxDistance: 40, rotateSpeed: 0.55, zoomSpeed: 0.9, autoRotate: true, autoRotateSpeed: 0.3});
 const sunV = new THREE.Vector3(1, 0, 0);
 
-const px1 = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
-const earthU = {tDay: {value: px1([12, 22, 40, 255])}, tNight: {value: px1([0, 0, 0, 255])}, tWater: {value: px1([0, 0, 0, 255])}, uSun: {value: sunV}};
-const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 80), new THREE.ShaderMaterial({
-  uniforms: earthU,
-  vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform sampler2D tDay, tNight, tWater; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-    void main(){
-      vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW);
-      float d = dot(n, uSun);
-      float day = smoothstep(-0.10, 0.20, d);
-      vec3 cDay = texture2D(tDay, vUv).rgb;
-      vec3 cNight = texture2D(tNight, vUv).rgb;
-      float water = texture2D(tWater, vUv).r;
-      vec3 lit = cDay * (0.16 + 1.08 * clamp(d + 0.08, 0.0, 1.0));
-      float spec = water * pow(max(dot(n, normalize(uSun + v)), 0.0), 420.0) * 0.24;
-      vec3 night = cNight * cNight * vec3(1.7, 1.3, 0.85) * 1.5 + cDay * 0.02;
-      vec3 col = mix(night, lit, day) + spec * day * vec3(1.0, 0.95, 0.85);
-      col += vec3(0.85, 0.4, 0.16) * 0.09 * exp(-pow((d - 0.02) * 11.0, 2.0));
-      float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6);
-      col += vec3(0.32, 0.58, 1.0) * rim * (0.06 + 0.6 * smoothstep(-0.25, 0.45, d));
-      gl_FragColor = vec4(col, 1.0);
-    }`
-}));
-scene.add(earth);
-const loader = new THREE.TextureLoader();
-[['tDay', '../img/earth-day.jpg'], ['tNight', '../img/earth-night.jpg'], ['tWater', '../img/earth-water.jpg']].forEach(([k, u]) =>
-  loader.load(u, t => { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); earthU[k].value = t; }));
-
-const atmoU = {uSun: {value: sunV}};
-const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.075, 96, 48), new THREE.ShaderMaterial({
-  uniforms: atmoU, side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-  vertexShader: `varying vec3 vNv; varying vec3 vP; void main(){ vNv = normalize(normalMatrix * normal); vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 uSun; varying vec3 vNv; varying vec3 vP;
-    void main(){ float i = pow(max(0.0, 0.68 - dot(vNv, vec3(0.0, 0.0, 1.0))), 4.2);
-      float s = 0.18 + 0.82 * smoothstep(-0.35, 0.55, dot(vP, uSun));
-      gl_FragColor = vec4(vec3(0.33, 0.6, 1.0) * i * s * 0.9, 1.0); }`
-}));
-scene.add(atmo);
-
-{ // background stars (decorative)
-  const n = 5200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
-    pos.set([r * Math.cos(th) * 200, u * 200, r * Math.sin(th) * 200], i * 3);
-    const b = Math.pow(Math.random(), 4), t = Math.random();
-    sz[i] = 0.7 + b * 3.2;
-    const k = 0.25 + b * 0.75;
-    col.set([k * (0.85 + 0.15 * t), k * 0.9, k * (1.05 - 0.2 * t)], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
-  const m = new THREE.ShaderMaterial({uniforms: {uPR: {value: renderer.getPixelRatio()}}, depthWrite: false, transparent: true, vertexColors: true,
-    vertexShader: `uniform float uPR; attribute float aSize; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uPR; }`,
-    fragmentShader: `varying vec3 vC; void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(vC, smoothstep(0.5, 0.1, r)); }`});
-  const stars = new THREE.Points(g, m); stars.frustumCulled = false; stars.renderOrder = -2; scene.add(stars);
-}
+const sky = createSky(renderer, scene, '../'), earth = sky.earth;
+camera.layers.enable(sky.UI);
 
 const glowTex = (inner, outer, ring) => {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -290,14 +236,13 @@ const glowTex = (inner, outer, ring) => {
   else { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, inner); g.addColorStop(0.18, inner); g.addColorStop(0.35, outer); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
-const sun = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex('rgba(255,250,235,1)', 'rgba(255,200,120,.25)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true}));
-sun.scale.setScalar(30); scene.add(sun);
-const ring = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(0, 0, '#ffffff'), sizeAttenuation: false, depthTest: false, transparent: true}));
-ring.scale.setScalar(0.05); ring.visible = false; ring.renderOrder = 5; scene.add(ring);
-const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({transparent: true, opacity: 0.85}));
+// Interface marks keep their legend colours: no tone mapping, and left out of the light probe.
+const ring = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex(0, 0, '#ffffff'), sizeAttenuation: false, depthTest: false, transparent: true, toneMapped: false}));
+ring.scale.setScalar(0.05); ring.visible = false; ring.renderOrder = 5; ring.layers.set(sky.UI); scene.add(ring);
+const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({transparent: true, opacity: 0.85, toneMapped: false}));
 orbitLine.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3));
-orbitLine.visible = false; orbitLine.frustumCulled = false; scene.add(orbitLine);
-const you = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshBasicMaterial({color: '#ff6a4d'}));
+orbitLine.visible = false; orbitLine.frustumCulled = false; orbitLine.layers.set(sky.UI); scene.add(orbitLine);
+const you = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshBasicMaterial({color: '#ff6a4d', toneMapped: false}));
 you.visible = false; earth.add(you);
 
 // ---------- time ----------
@@ -398,7 +343,7 @@ function buildPoints() {
     fragmentShader: `varying vec3 vC; varying float vA;
       void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; gl_FragColor = vec4(vC, smoothstep(0.5, 0.08, r) * vA); }`
   }));
-  pts.frustumCulled = false;
+  pts.frustumCulled = false; pts.layers.set(sky.UI);
   scene.add(pts);
 }
 
@@ -510,8 +455,8 @@ canvas.addEventListener('pointerup', e => {
   if (picking) {
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(earth)[0];
-    if (hit) { const l = earth.worldToLocal(hit.point.clone()).normalize(); setObserver(Math.asin(l.y) / DEG, Math.atan2(-l.z, l.x) / DEG); endPick(); }
+    const o = ray.ray.origin, b = o.dot(ray.ray.direction), h = b * b - o.lengthSq() + 1; // the globe is drawn analytically: hit the unit sphere
+    if (h > 0 && -b - Math.sqrt(h) > 0) { const l = earth.worldToLocal(ray.ray.at(-b - Math.sqrt(h), new THREE.Vector3())).normalize(); setObserver(Math.asin(l.y) / DEG, Math.atan2(-l.z, l.x) / DEG); endPick(); }
     return;
   }
   const i = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 12 : 26);
@@ -779,6 +724,13 @@ function updateLabels(tr) {
   else se.style.display = 'none';
   const ye = label('you', 'You', 'you');
   if (obs) { const w = you.getWorldPosition(new THREE.Vector3()); place(ye, w.x, w.y, w.z, -28); } else ye.style.display = 'none';
+  // The Moon, and the planets bright enough to show once the exposure has opened up for the night sky.
+  const eph = sky.ephemeris(jdOf(simNow())), c = camera.position;
+  place(label('moon', 'Moon', 'sky'), eph.moon[0], eph.moon[2], -eph.moon[1], -9);
+  eph.planets.forEach(([x, y, z, m], k) => {
+    const el = label('p' + k, sky.planetNames[k], 'sky');
+    if (sky.night > 0.3 && m < 3) place(el, c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9); else el.style.display = 'none';
+  });
 }
 
 // ---------- loop ----------
@@ -788,9 +740,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 10); last = now;
   const ms = simNow(), jd = jdOf(ms);
-  earth.rotation.y = SAT.gstime(jd);
   const s = SAT.sunPos(jd).rsun; sunV.set(s.x, s.z, -s.y).normalize();
-  sun.position.copy(sunV).multiplyScalar(220);
   let tr = tRel(ms);
   if (ready) { tr = propagateStep(dt); satU.uT.value = tr; }
   if (ready && sel >= 0) {
@@ -808,6 +758,7 @@ function frame(now) {
     if (now - statsAt > 250) { updateStats(ms); statsAt = now; }
   }
   controls.update();
+  sky.update(camera, sunV, jd, dt);
   renderer.render(scene, camera);
   if (ready) updateLabels(tr);
   if (now - clockAt > 250) {

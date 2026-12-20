@@ -2,7 +2,8 @@
 
 Two browser pages built on the same live orbit engine:
 
-- **The floor is lava: orbit edition** (`/`): Earth is lava. You stand on one of about 18,000 real satellites and pieces of space junk, it heats up under your feet, and you hop from one to the next to reach the ISS, Tiangong or Hubble in as few jumps as possible. Switch between a ride-along chase camera and a globe map at any time.
+- **Satellite Jumper** (`/`) runs at 1× real time. Enter a guest callsign and your location (the browser can fill it in; it stays on your device), then choose an orbit: low Earth orbit, where you start on a Starlink and jump up to 800 km, or the geostationary belt, whose satellites sit in slots 1,500–2,200 km apart, so jumps reach 4,000 km. Medium orbits are too sparse to hop between. Your destination is the satellite of that orbit nearest your location when you start; you start far from it, and the map view marks your **Home**. Ride as long as you like, tap green objects to jump, or use **Jump closest** to pick the reachable object nearest your destination. Switch between ride and map views with **V**. A jump is a 2.5–3.5 second leap on an arc: push off, dive, swing the legs under and land feet first. The propulsion is fictional.
+- Open the **online** list and select a player to center the globe on them. Everyone connected to the same server shares one room. Callsigns are public, temporary and unverified. Other players see your jumps and current ride; since your destination is the satellite nearest you, the one you finish on hints at your rough region. Scores stay in your browser.
 - **Orbit Now** (`/tracker/`): a 3D globe with every active satellite where it is right now. Tap a dot to identify it and trace its orbit, filter by group, speed up time, or pick a location to get a sky chart and the next visible ISS passes.
 
 Live site (once Pages is switched on, see below): https://cyh5340.github.io/satellite_jumper/
@@ -15,9 +16,19 @@ Nobody streams satellite positions. The US Space Force's 18th Space Defense Squa
 2. The Action deploys the site with that fresh file to GitHub Pages. The data is not committed, so the repo doesn't grow with every update. The copy of `data/objects.csv` in the repo is only a fallback snapshot.
 3. In the browser, `lib/vendor.js` (three.js and satellite.js) turns those orbits into positions many times a second with the SGP4 model.
 
+Two layers come straight to the browser, with nothing from your device sent along: the clouds, from Matt Eason's [Live Cloud Maps](https://clouds.matteason.co.uk/), rebuilt every 3 hours from EUMETSAT's infrared images, and the aurora, from NOAA SWPC's [OVATION forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast) for the next hour or so, refetched every 10 minutes while the page is open. Infrared shows how cold things are, so only the map's coldest values count as cloud: snowy winter land (Siberia, Canada, Tibet, Antarctica) still looks overcast, and warm low cloud, such as the decks off Peru and California, is missing. If the cloud map cannot load, the static one in `img/` is used. The Moon and planets are computed, not downloaded.
+
 So newly launched satellites appear once they are cataloged, and ones that reenter or stop being tracked drop out at the next refresh. CelesTrak asks for one download per group per update cycle and for clients to stop at the first error; the script follows both.
 
-## One-time setup
+## Multiplayer hosting
+
+Run one persistent Node.js process with `npm ci --omit=dev` and `npm start`. The server listens on `PORT` (default 8000). Serve it behind HTTPS with WebSocket upgrades enabled on `/live`. Presence is in memory. The server relays player-reported moves and does not verify scores or enforce jump physics.
+
+To use the existing scheduled Pages deployment, set the GitHub Actions repository variable `MULTIPLAYER_URL` to your server's secure WebSocket endpoint, such as `wss://game.example.org/live`. Redeploy Pages. Without this setting, Pages runs in solo mode. If the connection drops, play continues locally and the browser retries.
+
+When hosting the entire site with Node, the browser connects to the same host automatically. Schedule the Python refresh command below every six hours on that host. Reload open tabs to pick up the new catalog. Players on different snapshots may see slightly different positions.
+
+## GitHub Pages setup
 
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 2. Run the workflow once from the **Actions** tab (**Refresh orbits and deploy → Run workflow**), or push to `main`.
@@ -28,7 +39,9 @@ GitHub pauses scheduled workflows in public repositories after 60 days without a
 
 ```sh
 python3 scripts/update_data.py data/objects.csv   # optional: fresh data
-python3 -m http.server 8000                       # then open http://localhost:8000
+npm ci
+npm start                                      # open http://localhost:8000 in two browsers
+npm test                                       # run separately to test the presence server
 ```
 
 The pages must be served over HTTP (not opened as files) because they load the data with `fetch`.
@@ -45,20 +58,32 @@ npm run build:vendor
 | Path | What it is |
 |---|---|
 | `index.html` | The game |
+| `server.mjs`, `presence.js` | HTTP and WebSocket server and browser presence client |
 | `tracker/index.html` | The live tracker |
 | `lib/vendor.js` | three.js r186 + satellite.js 7.2.0, built from `src/vendor.js` |
-| `img/` | Earth textures (day, night lights, ocean mask) |
+| `earth.js` | Shared Earth, atmosphere, stars and auto exposure for both pages |
+| `img/` | Earth textures (seasonal day, city lights, clouds, relief and water) and the Milky Way |
+| `data/bsc5.bin` | Yale Bright Star Catalogue, for the real night sky |
 | `data/objects.csv` | Orbital elements, one object per row (fallback copy; replaced on each deploy) |
 | `scripts/update_data.py` | Downloads and filters CelesTrak data (standard library only) |
 | `.github/workflows/pages.yml` | Scheduled refresh and Pages deploy |
 
+## 3D scene
+
+Drag on the title screen to orbit the astronaut, scroll to zoom and double-click to reset. The title screen is the live Earth seen from 420 km: from first quarter to last quarter it is placed so the Moon hangs beside the astronaut's head, otherwise where it is 09:30 local time. The globe is ray-traced per pixel in `earth.js`: real sphere intersection, single Rayleigh, Mie and ozone scattering, sunglint, cloud shadows, terrain relief, city lights, airglow and the aurora, with auto exposure and hue-preserving tone mapping; city lights, airglow and stars only show once the exposure opens up, as in real photographs. Stars are the 9,000 brightest at their real positions and colours over NASA's Milky Way map. The Moon is drawn at its true size and phase, and the seven other planets are points at their real positions and brightness; stars and the Moon dim as they set behind the air. In the game and the tracker the Moon is labelled, and so are the five planets you can see by eye, once the sky is dark enough to show them. Ride view shows the orbital Earth from where the astronaut is, with a metre-scale astronaut and satellite drawn over it in `eva.js`, lit by the real Sun (eclipsed in Earth's shadow) and by a light probe of the Earth below. The satellites you can jump to and your destination are simple stand-in models, never drawn smaller than 3.4° across so they stay visible hundreds of kilometres away (real ones would be far below a pixel); in Earth's shadow they are dark, as real ones are. The detailed spacecraft is a shared fictional design. Other distant objects remain points.
+
 ## Not built yet
 
-- Satellites as real objects with a character standing on them (take-off, landing and overheating animations). Right now every satellite is a glowing point and the player is a flat sprite.
 - A daily challenge with the same starting satellite for everyone, so scores can be compared.
 
 ## Credits
 
 - Orbital data: [CelesTrak](https://celestrak.org) (Dr. T.S. Kelso), from US Space Force data on [Space-Track.org](https://www.space-track.org).
-- Earth imagery: NASA Blue Marble and Black Marble, via the example images of [three-globe](https://github.com/vasturiano/three-globe).
+- Earth imagery: NASA Earth Observatory [Blue Marble Next Generation](https://neo.gsfc.nasa.gov/archive/bluemarble/) (Reto Stöckli), Black Marble 2016 city lights and GEBCO relief, via NASA.
+- Live clouds: [Live Cloud Maps](https://clouds.matteason.co.uk/) (Matt Eason, CC0). Contains modified EUMETSAT data.
+- Fallback clouds: [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC BY 4.0), based on NASA imagery.
+- Aurora: NOAA Space Weather Prediction Center, OVATION model forecast (public domain).
+- Moon and planets: JPL's [approximate planetary elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) (E. M. Standish) and the Astronomical Almanac's low-precision lunar series and magnitude formulas, checked against JPL Horizons in `test/earth.test.mjs`.
+- Milky Way: NASA Scientific Visualization Studio [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851) (Ernie Wright; Gaia DR2: ESA/Gaia/DPAC).
+- Stars: Yale Bright Star Catalogue (Hoffleit & Warren), [SAO/TDC binary](http://tdc-www.harvard.edu/catalogs/bsc5.html).
 - Libraries: [three.js](https://threejs.org) (MIT) and [satellite.js](https://github.com/shashwatak/satellite-js) (MIT).
