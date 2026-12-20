@@ -520,8 +520,13 @@ function setLoc(lat, lon) {
 }
 function locate() {
   showLoc('Finding you…');
-  navigator.geolocation.getCurrentPosition(p => setLoc(p.coords.latitude, p.coords.longitude),
-    e => showLoc(`Couldn't get your location (${e.message || 'no permission'}). Type it instead, e.g. 34.05, -118.24.`),
+  // The timeout option only runs once permission is given: in-app browsers (and iOS with location off for websites)
+  // can leave the request unanswered forever, so give up ourselves.
+  let done = false;
+  const fail = why => { if (done) return; done = true; showLoc(`Couldn't get your location (${why}). Type it instead, e.g. 34.05, -118.24. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites.`); };
+  setTimeout(() => fail('no answer'), 15000);
+  navigator.geolocation.getCurrentPosition(p => { if (!done) { done = true; setLoc(p.coords.latitude, p.coords.longitude); } },
+    e => fail(e.message || 'no permission'),
     {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
 }
 $('#locate').onclick = locate;

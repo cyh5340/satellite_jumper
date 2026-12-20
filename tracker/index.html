@@ -575,8 +575,12 @@ if (navigator.geolocation && window.self === window.top) {
   const gb = $('#geoBtn'); gb.hidden = false; $('#pickBtn').classList.remove('primary');
   gb.addEventListener('click', () => {
     gb.textContent = 'Finding you…';
-    navigator.geolocation.getCurrentPosition(p => { gb.textContent = 'Use my location'; setObserver(p.coords.latitude, p.coords.longitude); },
-      e => { gb.textContent = 'Use my location'; const err = $('#llErr'); err.hidden = false; err.textContent = "Couldn't get your location (" + e.message + '). Tap the globe or type coordinates instead.'; },
+    // The timeout option only runs once permission is given, so an unanswered request (in-app browsers) is ours to end.
+    let done = false;
+    const fail = why => { if (done) return; done = true; gb.textContent = 'Use my location'; const err = $('#llErr'); err.hidden = false; err.textContent = "Couldn't get your location (" + why + '). Tap the globe or type coordinates instead. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites.'; };
+    setTimeout(() => fail('no answer'), 15000);
+    navigator.geolocation.getCurrentPosition(p => { if (done) return; done = true; gb.textContent = 'Use my location'; setObserver(p.coords.latitude, p.coords.longitude); },
+      e => fail(e.message || 'no permission'),
       {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
   });
 }
