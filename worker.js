@@ -5,6 +5,12 @@ import {DurableObject} from 'cloudflare:workers';
 
 export default {
   fetch(req, env) { // only requests that match no file get here
+    // /where: this connection's rough location from Cloudflare's IP geolocation, so pages can place you without a
+    // permission prompt. Computed per request, never stored or logged.
+    if (new URL(req.url).pathname === '/where') {
+      const {latitude, longitude, city} = req.cf ?? {};
+      return Response.json(latitude ? {lat: +latitude, lon: +longitude, city} : {}, {headers: {'Cache-Control': 'no-store'}});
+    }
     if (new URL(req.url).pathname !== '/live' || req.headers.get('Upgrade') !== 'websocket') return new Response('Not found', {status: 404});
     return env.ROOM.get(env.ROOM.idFromName('room')).fetch(req);
   }

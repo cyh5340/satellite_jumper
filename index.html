@@ -518,15 +518,22 @@ function setLoc(lat, lon) {
   try { localStorage.setItem('orbitnow.obs', JSON.stringify([loc.lat, loc.lon])); } catch (e) {}
   showLoc('It stays on this device.'); showDest();
 }
+// No prompt and no settings to change: the host's rough idea of where this connection is (worker.js, from Cloudflare's
+// IP geolocation). City level, plenty to find the nearest satellite. null where the host has no /where (Node server).
+const roughLoc = () => fetch('/where', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(w => w && isFinite(w.lat) ? w : null).catch(() => null);
+function useRough(w) { setLoc(w.lat, w.lon); showLoc(`Approximate${w.city ? ', near ' + w.city : ''}. Tap Locate me for your exact spot.`); }
 function locate() {
   showLoc('Finding you…');
-  // The timeout option only runs once permission is given: in-app browsers (and iOS with location off for websites)
-  // can leave the request unanswered forever, so give up ourselves.
+  // Phones often refuse or never answer (permission off, in-app browsers; the timeout option only runs once permission
+  // is given), so give up after a while and fall back to the rough location.
   let done = false;
-  const fail = why => { if (done) return; done = true; showLoc(`Couldn't get your location (${why}). Type it instead, e.g. 34.05, -118.24. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites.`); };
-  setTimeout(() => fail('no answer'), 15000);
-  navigator.geolocation.getCurrentPosition(p => { if (!done) { done = true; setLoc(p.coords.latitude, p.coords.longitude); } },
-    e => fail(e.message || 'no permission'),
+  const fail = () => {
+    if (done) return; done = true;
+    if (loc) return showLoc("Couldn't get your exact spot, so the location above is used.");
+    roughLoc().then(w => w ? useRough(w) : showLoc("Couldn't find you. Type your latitude and longitude, e.g. 34.05, -118.24."));
+  };
+  setTimeout(fail, 12000);
+  navigator.geolocation.getCurrentPosition(p => { if (!done) { done = true; setLoc(p.coords.latitude, p.coords.longitude); } }, fail,
     {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
 }
 $('#locate').onclick = locate;
@@ -616,8 +623,10 @@ function setup(open) {
   $('#launch').hidden = open;
   if (!open) return;
   if (loc) showLoc('It stays on this device.');
-  else if (canLocate) locate();
-  else showLoc('Type your latitude and longitude, e.g. 34.05, -118.24.');
+  else {
+    showLoc('Finding you…');
+    roughLoc().then(w => { if (loc) return; if (w) useRough(w); else if (canLocate) locate(); else showLoc('Type your latitude and longitude, e.g. 34.05, -118.24.'); });
+  }
   showDest();
 }
 $('#launch').onclick = () => setup(true);

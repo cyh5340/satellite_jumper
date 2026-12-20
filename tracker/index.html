@@ -577,10 +577,17 @@ if (navigator.geolocation && window.self === window.top) {
     gb.textContent = 'Finding you…';
     // The timeout option only runs once permission is given, so an unanswered request (in-app browsers) is ours to end.
     let done = false;
-    const fail = why => { if (done) return; done = true; gb.textContent = 'Use my location'; const err = $('#llErr'); err.hidden = false; err.textContent = "Couldn't get your location (" + why + '). Tap the globe or type coordinates instead. On iPhone: Settings → Privacy & Security → Location Services → Safari Websites.'; };
-    setTimeout(() => fail('no answer'), 15000);
+    // Phones often refuse or never answer, so fall back to the connection's rough location (worker.js /where).
+    const fail = () => {
+      if (done) return; done = true; gb.textContent = 'Use my location'; const err = $('#llErr'); err.hidden = false;
+      fetch('/where', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null).then(w => {
+        if (w && isFinite(w.lat)) { setObserver(w.lat, w.lon); err.textContent = `Approximate location${w.city ? ', near ' + w.city : ''}.`; }
+        else err.textContent = "Couldn't find you. Tap the globe or type coordinates instead.";
+      });
+    };
+    setTimeout(fail, 12000);
     navigator.geolocation.getCurrentPosition(p => { if (done) return; done = true; gb.textContent = 'Use my location'; setObserver(p.coords.latitude, p.coords.longitude); },
-      e => fail(e.message || 'no permission'),
+      fail,
       {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
   });
 }
