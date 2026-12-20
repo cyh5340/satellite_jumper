@@ -724,12 +724,12 @@ function updateLabels(tr) {
   else se.style.display = 'none';
   const ye = label('you', 'You', 'you');
   if (obs) { const w = you.getWorldPosition(new THREE.Vector3()); place(ye, w.x, w.y, w.z, -28); } else ye.style.display = 'none';
-  // The Moon, and the planets bright enough to show once the exposure has opened up for the night sky.
+  // The Moon, and the planets you can see by eye.
   const eph = sky.ephemeris(jdOf(simNow())), c = camera.position;
   place(label('moon', 'Moon', 'sky'), eph.moon[0], eph.moon[2], -eph.moon[1], -9);
   eph.planets.forEach(([x, y, z, m], k) => {
     const el = label('p' + k, sky.planetNames[k], 'sky');
-    if (sky.night > 0.3 && m < 3) place(el, c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9); else el.style.display = 'none';
+    if (m < 3) place(el, c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9); else el.style.display = 'none';
   });
 }
 

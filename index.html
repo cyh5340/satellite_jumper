@@ -34,6 +34,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lab.you{color:#05182c;background:var(--accent);border-color:transparent}
 .lab.home::before{content:'';position:absolute;left:50%;top:-9px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff}
 .lab.sky{background:none;border-color:transparent;color:#cdd6e8;font-weight:500;font-size:11px}
+.lab.sky.edge{background:rgba(3,9,21,.66);pointer-events:auto;cursor:pointer}
 .lab.edge{display:flex;align-items:center;gap:6px}
 .lab.edge i{font-style:normal;display:inline-block}
 #hud{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;pointer-events:none;text-shadow:0 1px 3px #000}
@@ -645,7 +646,7 @@ function setMode(m, quiet, menu) {
   player.scale.setScalar(m === 'ride' ? 0.075 : 0.055);
   const orbit = ORBITS[orbitKey];
   if (m === 'map') { controls.autoRotate = !!menu; camera.up.set(0, 1, 0); const fit = orbit.fit / Math.sin(Math.atan(Math.tan(25 * DEG) * Math.min(1, camera.aspect) * 0.9)); controls.maxDistance = Math.max(12, fit * 1.4); camera.position.copy(menu ? camera.position : PP).normalize(); if (!menu) camera.position.y += orbit.lift; camera.position.normalize().multiplyScalar(Math.max(2.6, fit)); controls.target.set(0, 0, 0); controls.update(); }
-  else { rideYaw = 0; ridePitch = 0.25; } // neighbours at your height sit 14° above the middle, Earth's limb 9° below it in low orbit
+  else { rideYaw = 0; ridePitch = 0.25; fwdS.copy(PV).normalize(); } // looking along your orbit; neighbours at your height sit 14° above the middle, Earth's limb 9° below it in low orbit
   if (!quiet) toast(m === 'ride' ? 'Ride view: drag to look around' : 'Map view: drag to spin the globe', 1400);
 }
 $('#viewBtn').addEventListener('click', () => setMode(mode === 'ride' ? 'map' : 'ride'));
@@ -661,7 +662,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   if (mode === 'ride' && phase !== 'menu') {
-    if (ptrs.size === 1) { rideYaw -= (e.clientX - p.x) * 0.006; ridePitch = Math.max(-0.6, Math.min(1.45, ridePitch + (e.clientY - p.y) * 0.005)); }
+    if (ptrs.size === 1) { rideYaw -= (e.clientX - p.x) * 0.006; ridePitch = Math.max(-1.2, Math.min(1.45, ridePitch + (e.clientY - p.y) * 0.005)); }
     else if (ptrs.size === 2) { p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) rideDist = Math.max(0.008, Math.min(0.4, rideDist * pinch0 / d)); pinch0 = d; return; }
   }
   p.x = e.clientX; p.y = e.clientY;
@@ -710,8 +711,35 @@ function lab(key, text, cls) {
   if (el.dataset.t !== text) { el.dataset.t = text; el.textContent = text; }
   return el;
 }
-function place(el, x, y, z, dy, dx) {
-  const ok = toScreen(x, y, z, sp) && !occluded(x, y, z) && sp[0] > -40 && sp[0] < innerWidth + 40 && sp[1] > -20 && sp[1] < innerHeight + 20;
+function lookToward(x, y, z) { // turn the view so this point of the sky shows beside the Earth (map) or beside the astronaut (ride)
+  const u = new THREE.Vector3(x, y, z).normalize();
+  const hx = Math.atan(Math.tan(25 * DEG) * camera.aspect), half = Math.max(hx, 25 * DEG); // half the view's width, and its wider half
+  if (mode === 'map') { // the camera looks at the Earth, so put the point behind it, halfway from its limb to the edge of the view
+    const d = Math.max(camera.position.length(), 1 / Math.sin(half / 2)), th = (Math.asin(1 / d) + half) / 2;
+    const side = hx > 25 * DEG ? new THREE.Vector3().crossVectors(u, camera.up) : camera.up.clone().addScaledVector(u, -u.dot(camera.up));
+    camera.position.copy(u).multiplyScalar(-Math.cos(th)).addScaledVector(side.normalize(), Math.sin(th)).multiplyScalar(d); controls.update();
+  } else { // look at its height, a quarter of the view to one side so the astronaut does not hide it
+    rideYaw = Math.atan2(-u.dot(fR), u.dot(fF)) + hx / 2; ridePitch = Math.max(-1.2, Math.min(1.45, -Math.asin(u.dot(fU))));
+  }
+}
+function guide(key, name, x, y, z, dy, dx) { // a sky label that, out of view, becomes an arrow at the screen edge; click it to turn there
+  let el = labs.get(key);
+  if (!el) { el = document.createElement('div'); el.className = 'lab sky edge'; el.innerHTML = '<i>➜</i><span></span>'; el.title = 'Turn toward it'; el.onclick = () => lookToward(...el.at); $('#labels').append(el); labs.set(key, el); }
+  el.at = [x, y, z]; const t = occluded(x, y, z) ? name + ' · behind Earth' : name;
+  if (el.lastChild.textContent !== t) el.lastChild.textContent = t;
+  if (place(el, x, y, z, dy, dx, true)) el.firstChild.style.display = 'none'; else pin(el, x, y, z);
+}
+function pin(el, x, y, z) { // to the screen edge, its arrow (first child) pointing toward x, y, z
+  const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15];
+  let nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
+  if (cw < 0) { nx = -nx; ny = -ny; }
+  const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
+  const sx = (0.5 + Math.cos(ang) * k * 0.5) * innerWidth, sy = (0.5 + Math.sin(ang) * k * 0.5) * innerHeight;
+  el.firstChild.style.display = ''; el.firstChild.style.transform = `rotate(${ang.toFixed(2)}rad)`;
+  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(innerWidth - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(innerHeight - 110, Math.max(70, sy - 12)))}px)`;
+}
+function place(el, x, y, z, dy, dx, through) { // through: label it even behind the Earth
+  const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < innerWidth + 40 && sp[1] > -20 && sp[1] < innerHeight + 20;
   el.style.display = ok ? '' : 'none';
   if (ok) el.style.transform = `translate(${Math.round(sp[0] + (dx ?? 12))}px,${Math.round(sp[1] + (dy ?? -10))}px)`;
   return ok;
@@ -728,16 +756,7 @@ function updateLabels(tr) {
     if (place(el, tmp[0], tmp[1], tmp[2], -30)) {
       arrow.style.display = 'none';
       const t = `${sats[tgt].name}${inReach ? ' · in reach, tap it!' : ''}`; if (txt.textContent !== t) txt.textContent = t;
-    } else { // pin to the screen edge, pointing toward the target
-      const e = mvp.elements, x = tmp[0], y = tmp[1], z = tmp[2], cw = e[3] * x + e[7] * y + e[11] * z + e[15];
-      let nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
-      if (cw < 0) { nx = -nx; ny = -ny; }
-      const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
-      const sx = (0.5 + Math.cos(ang) * k * 0.5) * innerWidth, sy = (0.5 + Math.sin(ang) * k * 0.5) * innerHeight;
-      arrow.style.display = ''; arrow.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-      if (txt.textContent !== sats[tgt].name) txt.textContent = sats[tgt].name;
-      el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(innerWidth - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(innerHeight - 110, Math.max(70, sy - 12)))}px)`;
-    }
+    } else { pin(el, tmp[0], tmp[1], tmp[2]); if (txt.textContent !== sats[tgt].name) txt.textContent = sats[tgt].name; }
   }
   if (phase === 'play' && !flight) {
     const n = mode === 'ride' ? 4 : 1;
@@ -756,10 +775,11 @@ function updateLabels(tr) {
   }
   // The Moon, and the planets bright enough to show once the exposure has opened up for the night sky.
   const eph = sky.ephemeris(jdOf(simNow())), c = camera.position;
-  shown.add('moon'); place(lab('moon', 'Moon', 'sky'), eph.moon[0], eph.moon[2], -eph.moon[1], -9, 9);
-  if (sky.night > 0.3) eph.planets.forEach(([x, y, z, m], k) => {
+  shown.add('moon'); guide('moon', 'Moon', eph.moon[0], eph.moon[2], -eph.moon[1], -9, 9);
+  eph.planets.forEach(([x, y, z, m], k) => { // the planets you can see by eye; Mars, like the Moon, gets an arrow
     if (m > 3) return; shown.add('p' + k);
-    place(lab('p' + k, sky.planetNames[k], 'sky'), c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9, 7);
+    if (k === 2) guide('p2', 'Mars', c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9, 7);
+    else place(lab('p' + k, sky.planetNames[k], 'sky'), c.x + 1e3 * x, c.y + 1e3 * z, c.z - 1e3 * y, -9, 7);
   });
   for (const [k, el] of labs) if (!shown.has(k)) el.style.display = 'none';
 }
@@ -779,16 +799,19 @@ let last = performance.now(), tOrbitAt = 0, hudAt = 0, probeAt = -1e9;
 // Ride frame at the astronaut: position, right, up, forward and its rotation into the scene.
 const fP = new THREE.Vector3(), fR = new THREE.Vector3(), fU = new THREE.Vector3(), fF = new THREE.Vector3(), fB = new THREE.Vector3(), fQ = new THREE.Quaternion(), fM = new THREE.Matrix4();
 const evaLight = {sun: new THREE.Vector3(), color: new THREE.Color(), env: null}, menuCam = new THREE.PerspectiveCamera(), Y = new THREE.Vector3(0, 1, 0);
-const fQi = new THREE.Quaternion(), jumpV = {k: 0, a: new THREE.Vector3(), b: new THREE.Vector3()};
+const fQi = new THREE.Quaternion(), jumpV = {k: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), qb: new THREE.Quaternion()}, deckQ = new THREE.Quaternion();
 // Satellites drawn as models in the ride view: models[n] is satellite i in the ride frame, flying along its orbit
 // with its deck away from Earth, and how sunlit it is.
 const models = [], oU = new THREE.Vector3(), oF = new THREE.Vector3(), oX = new THREE.Vector3(), oM = new THREE.Matrix4(), oC = new THREE.Color();
+function orient(i, tr, q) { // satellite i's heading in the EVA frame (up away from Earth, -z along its velocity); leaves tmp at its position
+  posAt(i, tr, tmp); velAt(i, tmp, tmpV);
+  oU.fromArray(tmp).normalize(); oF.fromArray(tmpV); oF.addScaledVector(oU, -oF.dot(oU)).normalize().negate();
+  return q.setFromRotationMatrix(oM.makeBasis(oX.crossVectors(oU, oF), oU, oF)).premultiply(fQi);
+}
 function model(n, i, tr) {
   const o = models[n] || (models[n] = {p: new THREE.Vector3(), q: new THREE.Quaternion(), lit: 1});
-  posAt(i, tr, tmp); velAt(i, tmp, tmpV);
+  orient(i, tr, o.q);
   o.p.set(tmp[0] - PP.x, tmp[1] - PP.y, tmp[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
-  oU.fromArray(tmp).normalize(); oF.fromArray(tmpV); oF.addScaledVector(oU, -oF.dot(oU)).normalize().negate();
-  o.q.setFromRotationMatrix(oM.makeBasis(oX.crossVectors(oU, oF), oU, oF)).premultiply(fQi);
   // ponytail: the EVA scene has only the astronaut's sunlight, so one still sunlit while you are in shadow stays dark
   o.lit = sky.sunlight(oX.fromArray(tmp), sunV, oC).g;
 }
@@ -840,7 +863,6 @@ function frame(now) {
       for (let j = 0; j < 32; j++) { flightAt(k * j / 31, tr - k * (1 - j / 31) * dur, PP); ta.setXYZ(j, PP.x, PP.y, PP.z); } // the arc so far
       ta.needsUpdate = true;
       flight.k = k; flightAt(k, tr, PP);
-      PV.set(fb[0] - fa[0], fb[1] - fa[1], fb[2] - fa[2]); // the ride view turns to face the jump
       if (k >= 1) land();
     } else if (plat >= 0) {
       posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
@@ -853,10 +875,11 @@ function frame(now) {
   }
 
   if (mode === 'ride' && phase !== 'menu' && ready) {
-    const up = PP.clone().normalize(), f = PV.clone().addScaledVector(up, -PV.dot(up));
-    if (f.lengthSq() > 1e-12) fwdS.lerp(f.normalize(), 1 - Math.exp(-dt * (flight ? 8 : 3))).normalize();
-    upS.lerp(up, 1 - Math.exp(-dt * 6)).normalize();
-    fF.copy(fwdS).addScaledVector(upS, -fwdS.dot(upS)).normalize(); fR.crossVectors(fF, upS); fU.copy(upS); fP.copy(PP);
+    // The view keeps its heading and only tilts with the local vertical as you go round the Earth, so a jump, or a
+    // landing on a satellite flying another way, never swings it; the astronaut turns instead, and each deck is drawn
+    // at its own satellite's heading.
+    upS.lerp(PP.clone().normalize(), 1 - Math.exp(-dt * 6)).normalize();
+    fF.copy(fwdS.addScaledVector(upS, -fwdS.dot(upS)).normalize()); fR.crossVectors(fF, upS); fU.copy(upS); fP.copy(PP);
   } else controls.update();
   player.visible = phase !== 'menu' && ready && mode === 'map' && !occluded(PP.x, PP.y, PP.z);
   trail.visible = !!flight && mode === 'map';
@@ -872,12 +895,14 @@ function frame(now) {
     // The jump and the satellites the game marks, for the EVA scene: in its frame, metres from the deck.
     let jump = null, nO = 0;
     if (!menu) {
+      const tr = tRel(ms);
       if (flight) {
         jump = jumpV; jump.k = flight.k;
         jump.a.set(fa[0] - PP.x, fa[1] - PP.y, fa[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
         jump.b.set(fb[0] - PP.x, fb[1] - PP.y, fb[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
+        orient(flight.to, tr, jump.qb);
       }
-      const tr = tRel(ms);
+      if ((flight ? flight.from : plat) >= 0) orient(flight ? flight.from : plat, tr, deckQ);
       if (tgt >= 0 && !(flight && flight.to === tgt)) { posAt(tgt, tr, tmp); if (!occluded(tmp[0], tmp[1], tmp[2])) model(nO++, tgt, tr); }
       for (const c of cands) if (c.i !== tgt && nO < 256) model(nO++, c.i, tr);
     }
@@ -896,7 +921,7 @@ function frame(now) {
       sky.update(view, sunV, jd, dt, fg);
       if (now - probeAt > 250) { probeAt = now; evaLight.env = sky.capture(fP, fQ); }
       renderer.render(scene, view);
-    }, models.slice(0, nO));
+    }, models.slice(0, nO), menu ? null : deckQ);
   } else {
     sky.update(camera, sunV, jd, dt);
     renderer.render(scene, camera);

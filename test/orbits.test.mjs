@@ -65,3 +65,19 @@ test('the title view puts the Moon beside the astronaut, lights its face and kee
     assert.ok(sun.angleTo(face) < 68.5 * D, `the Sun lights the astronaut's face from ${(sun.angleTo(face) / D).toFixed(0)}° off`);
   }
 });
+
+test('the Moon arrow turns the map so the Moon shows beside the Earth, on wide and narrow screens', async () => {
+  const THREE = await import('three'), D = Math.PI / 180;
+  const run = new Function('THREE', 'moon', 'DEG', 'camera', 'mode', 'controls',
+    html.match(/function lookToward\(x, y, z\) \{[\s\S]*?\n\}/)[0] + '\nlookToward(moon.x, moon.y, moon.z);');
+  for (const aspect of [2.03, 0.46]) for (const dist of [1.5, 3.1, 25]) for (let k = 0; k < 5; k++) {
+    const camera = new THREE.PerspectiveCamera(50, aspect, 0.005, 60), controls = {update: () => { camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); }};
+    const u = new THREE.Vector3(Math.cos(k * 1.3), 0.4 * Math.sin(k * 2.1), Math.sin(k * 1.3)).normalize(), moon = u.clone().multiplyScalar(60);
+    camera.position.set(0, 0.3, 1).setLength(dist);
+    run(THREE, moon, D, camera, 'map', controls);
+    const p = moon.clone().project(camera), ahead = moon.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
+    const off = moon.clone().sub(camera.position).angleTo(camera.position.clone().negate()), limb = Math.asin(1 / camera.position.length());
+    assert.ok(ahead && Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9, `aspect ${aspect}: the Moon is off screen at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
+    assert.ok(off > limb + 2 * D, `aspect ${aspect}: the Moon is ${(off / D).toFixed(1)}° from the middle, behind the Earth's limb at ${(limb / D).toFixed(1)}°`);
+  }
+});

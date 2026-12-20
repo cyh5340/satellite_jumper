@@ -297,6 +297,9 @@ function createEVA(renderer) {
     lamp.target=attach(head,new T.Object3D(),s*.12,-.25,2);
   }
   let turn=0, tilt=0, previous=0, landing=0;
+  // face: which way the astronaut faces on the deck (yaw, PI is ahead). The camera stays put, so a jump behind is seen as one.
+  let face=PI, faceA=PI;
+  const wrap=a=>a-2*PI*Math.round(a/(2*PI));
   let orbit=0, elevation=.18, zoom=1, drag=null;
   const screen=document.querySelector('#screen');
   screen.addEventListener('pointerdown',e=>{
@@ -335,8 +338,11 @@ function createEVA(renderer) {
   // background(cam) draws the orbital view behind, once cam is placed.
   // jump: null or {k: progress 0-1, a, b: where the satellites left and aimed for are}.
   // others: [{p, q, lit: 0-1}], satellites to draw as models. Positions are in this frame, metres from the deck.
-  return function render(t,menu,yaw,pitch,dist,jump,light,background,others=[]) {
+  // deck: the heading of the satellite you stand on (or left), in this frame; jump.qb: the one you jump to.
+  const Q29=new T.Quaternion().setFromAxisAngle(Y,.29);
+  return function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
     const a=innerWidth/innerHeight, narrow=a<.92, k=jump?jump.k:0;
+    if(jump && !previous) faceA=face;
     if(previous && !jump) landing=t;
     previous=!!jump;
     const impact=Math.max(0,1-(t-landing)*2.8);
@@ -354,10 +360,14 @@ function createEVA(renderer) {
       legs[i].rotation.set(-.064-.31*impact-.6*push+.1*glide-1.45*tuck-.2*brace,0,s*.119);
       knees[i].rotation.x=.095+.68*impact+1.3*push+.15*glide+1.9*tuck+.35*brace;
     });
-    upright.setFromAxisAngle(Y,menu?-.38:PI);
+    if(menu) face=PI;
+    else if(jump){ // turn to face the next satellite while crouching, then keep facing that way after landing
+      dv.copy(jump.b).sub(jump.a).normalize();
+      if(dv.x*dv.x+dv.z*dv.z>.01) face=faceA+wrap(Math.atan2(dv.x,dv.z)-faceA)*smooth(0,.12,k);
+    }
+    upright.setFromAxisAngle(Y,menu?-.38:face);
     pilot.quaternion.copy(upright); pilot.position.set(0,.026,0);
     if(jump){ // head toward the next satellite, belly to Earth, turning about the waist
-      dv.copy(jump.b).sub(jump.a).normalize();
       fz.copy(Y).addScaledVector(dv,-dv.dot(Y));
       if(fz.lengthSq()<.04) fz.copy(FWD).addScaledVector(dv,-dv.dot(FWD));
       fz.normalize().negate();
@@ -375,12 +385,14 @@ function createEVA(renderer) {
     if(menu&&!narrow) cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.137,0,innerWidth,innerHeight);
     cam.position.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),Math.cos(turn)*Math.cos(tilt)).multiplyScalar(radius).add(focus);
     cam.lookAt(focus);
+    if(!menu&&pitch<.045) cam.rotateX(.045-pitch); // looking up: the camera stays above the deck and tilts past the astronaut
     cam.updateMatrixWorld();
     background(cam);
-    bus.rotation.set(0,menu?-.36:.29,0); bus.position.set(0,0,0); bus.scale.setScalar(1);
+    if(deck) bus.quaternion.copy(deck).multiply(Q29); else bus.rotation.set(0,-.36,0);
+    bus.position.set(0,0,0); bus.scale.setScalar(1);
     if(jump){
       bus.scale.setScalar(far(jump.a,bus.position));
-      busB.rotation.copy(bus.rotation); busB.scale.setScalar(far(jump.b,busB.position));
+      busB.quaternion.copy(jump.qb).multiply(Q29); busB.scale.setScalar(far(jump.b,busB.position));
     }
     icons.forEach(im=>im.count=Math.min(others.length,MAXI));
     for(let i=0;i<icons[0].count;i++){

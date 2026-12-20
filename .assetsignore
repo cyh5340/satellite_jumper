@@ -1,0 +1,4 @@
+# Not part of the site: kept out of the Cloudflare upload of this folder (wrangler.jsonc)
+node_modules
+.git
+.wrangler

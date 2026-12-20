@@ -273,15 +273,16 @@ function createSky(renderer, scene, base = '') {
       return [...u, m];
     })};
   }
-  // Planets are points like the stars, drawn by the same shader.
-  const planets = new T.Points(new T.BufferGeometry(), stars.material);
+  // Planets are points like the stars, drawn by the same shader, but as the eye sees them (see EYE in update).
+  const planetU = {uPixSr: starU.uPixSr, uExp: starU.uExp, uNight: {value: 1}};
+  const planets = new T.Points(new T.BufferGeometry(), Object.assign(stars.material.clone(), {uniforms: planetU}));
   planets.geometry.setAttribute('position', new T.Float32BufferAttribute(PLANETS.length * 3, 3));
   planets.geometry.setAttribute('color', new T.Float32BufferAttribute(PLANETS.flatMap(p => starColor(p[14]).toArray()), 3));
   planets.geometry.setAttribute('aMag', new T.Float32BufferAttribute(PLANETS.length, 1));
   planets.frustumCulled = false; planets.renderOrder = -2; planets.layers.set(UI); sky.add(planets);
   // The Moon: a sphere at its true size, after the stars so it hides them and before the globe so Earth and air
   // cover it. Regolith scatters by the Lommel-Seeliger law, so a full Moon is evenly bright to its edge; uGain adds
-  // the opposition surge (Allen's phase curve) and the normal albedo, 0.12.
+  // the opposition surge (Allen's phase curve), the normal albedo, 0.12, and by day the eye's adaptation (EYE).
   // ponytail: no texture (it is 8 px across at 50°) and no eclipses.
   const moonU = {uSun: U.uSun, uGain: {value: 0.12}};
   const moon = new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.ShaderMaterial({
@@ -419,6 +420,12 @@ function createSky(renderer, scene, base = '') {
     if (L !== null) ev *= Math.pow(Math.min(50, Math.max(0.5, 0.26 / L)) / ev, 1 - Math.exp(-Math.min(dt, 0.5) / 0.7));
     renderer.toneMappingExposure = starU.uExp.value = ev;
     U.uNight.value = Math.min(1, ev / 50);
+    // EYE: the Moon reflects a tenth of what clouds do, so a camera exposed for the sunlit Earth shows it near black
+    // and loses the planets, but the eye adapts to each and still sees a bright disc and bright dots against black
+    // space. ponytail: a floor on their exposure, not a model of the eye.
+    const EYE = 15;
+    planetU.uNight.value = Math.max(U.uNight.value, EYE / ev);
+    moonU.uGain.value *= Math.max(1, EYE / ev);
     milky.material.color.setScalar(0.0025 * U.uNight.value);
   }
 
@@ -433,7 +440,6 @@ function createSky(renderer, scene, base = '') {
     return envRT.texture;
   }
 
-  // night: how far the exposure has opened, 0 in daylight to 1 at night, when stars and planets show.
-  return {earth: globe, update, capture, sunlight, ephemeris, get night() { return U.uNight.value; }, UI,
+  return {earth: globe, update, capture, sunlight, ephemeris, UI,
     planetNames: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']};
 }
