@@ -5,10 +5,12 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "build:vendor": "esbuild src/vendor.js --bundle --minify --format=iife --target=es2019 --legal-comments=eof --banner:js=\"/* Bundle of three.js r186 (MIT, (c) 2010-2026 three.js authors) and satellite.js 7.2.0 (MIT, (c) 2013 Shashwat Kandadai and contributors). */\" --outfile=lib/vendor.js"
+    "build:vendor": "esbuild src/vendor.js --bundle --minify --format=iife --target=es2019 --legal-comments=eof --banner:js=\"/* Bundle of three.js r186 (MIT, (c) 2010-2026 three.js authors) and satellite.js 7.2.0 (MIT, (c) 2013 Shashwat Kandadai and contributors). */\" --outfile=lib/vendor.js",
+    "perf:mobile": "node scripts/mobile_perf.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
+    "playwright-core": "1.66.1",
     "satellite.js": "7.2.0",
     "three": "0.186.0"
   },

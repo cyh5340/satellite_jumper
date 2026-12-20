@@ -674,8 +674,8 @@ canvas.addEventListener('wheel', e => { if (mode === 'ride' && phase !== 'menu')
 const mvp = new THREE.Matrix4(), sp = [0, 0];
 function toScreen(x, y, z, out) {
   const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15]; if (cw <= 0) return false;
-  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * innerWidth;
-  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * innerHeight; return true;
+  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * VW;
+  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * VH; return true;
 }
 function occluded(x, y, z) {
   const c = camera.position, dx = x - c.x, dy = y - c.y, dz = z - c.z, L = Math.hypot(dx, dy, dz);
@@ -729,12 +729,12 @@ function pin(el, x, y, z) { // to the screen edge, its arrow (first child) point
   let nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
   if (cw < 0) { nx = -nx; ny = -ny; }
   const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
-  const sx = (0.5 + Math.cos(ang) * k * 0.5) * innerWidth, sy = (0.5 + Math.sin(ang) * k * 0.5) * innerHeight;
+  const sx = (0.5 + Math.cos(ang) * k * 0.5) * VW, sy = (0.5 + Math.sin(ang) * k * 0.5) * VH;
   el.firstChild.style.display = ''; el.firstChild.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(innerWidth - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(innerHeight - 110, Math.max(70, sy - 12)))}px)`;
+  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(70, sy - 12)))}px)`;
 }
 function place(el, x, y, z, dy, dx, through) { // through: label it even behind the Earth
-  const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < innerWidth + 40 && sp[1] > -20 && sp[1] < innerHeight + 20;
+  const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < VW + 40 && sp[1] > -20 && sp[1] < VH + 20;
   el.style.display = ok ? '' : 'none';
   if (ok) el.style.transform = `translate(${Math.round(sp[0] + (dx ?? 12))}px,${Math.round(sp[1] + (dy ?? -10))}px)`;
   return ok;
@@ -782,7 +782,10 @@ let toastT = 0;
 function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 1700); }
 
 // ---------- layout ----------
+// Labels read the viewport size after writing their styles; reading innerWidth there forces a layout per label, per frame.
+let VW = innerWidth, VH = innerHeight;
 function layout() {
+  VW = innerWidth; VH = innerHeight;
   renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   // 1.25 times the smallest size the models are drawn at in eva.js (0.06 rad), in pixels
   if (satU) satU.uRing.value = mode === 'ride' ? 0.075 * renderer.domElement.height / (2 * Math.tan(camera.fov * DEG / 2)) : 0;

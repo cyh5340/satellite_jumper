@@ -273,6 +273,29 @@ function createEVA(renderer) {
       drum(dish,brass,0,.32,0,.043,.094);
     }
   }
+  // Parts that never move against each other are merged, one mesh per material under each animated joint: about 370
+  // meshes become about 60, each drawn twice a frame (shadow and colour), which is what kept phones under 20 fps.
+  const joints=new Set([pilot,torso,head,...arms,...legs,...knees,bus]);
+  for(const j of joints){
+    const parts=new Map(), m=new T.Matrix4(), inv=new T.Matrix4();
+    j.updateWorldMatrix(true,true); inv.copy(j.matrixWorld).invert();
+    j.traverse(o=>{
+      if(!o.isMesh||o.parent===null)return;
+      for(let p=o.parent;p!==j;p=p.parent)if(joints.has(p))return; // belongs to a joint further down
+      m.multiplyMatrices(inv,o.matrixWorld); if(m.determinant()<=0)return; // a mirrored part would turn inside out
+      const g=o.geometry.clone(); // mixing indexed and plain geometry makes mergeGeometries return null: that material is left as is
+      for(const k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);
+      if(!g.attributes.uv)return;
+      g.applyMatrix4(m); parts.has(o.material)||parts.set(o.material,[]); parts.get(o.material).push([o,g]);
+    });
+    for(const [mat,list] of parts){
+      if(list.length<2)continue;
+      const merged=mergeGeometries(list.map(x=>x[1]));
+      if(!merged)continue;
+      for(const [o] of list)o.removeFromParent();
+      mesh(j,merged,mat,0,0,0);
+    }
+  }
   const busB=bus.clone(); busB.visible=false; scene.add(busB); // the satellite being jumped to
   // Other satellites the game points out: a stand-in with a bigger body than this one, so that it still reads as a
   // satellite at the smallest size it is drawn at (body, deck and tilted wings), instanced.

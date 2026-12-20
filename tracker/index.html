@@ -403,8 +403,10 @@ function buildChips() {
 
 // ---------- layout ----------
 let distFit = 4;
+// Labels read the viewport size after writing their styles; reading innerWidth there forces a layout per label, per frame.
+let VW = innerWidth, VH = innerHeight;
 function layout() {
-  const w = innerWidth, h = innerHeight;
+  const w = VW = innerWidth, h = VH = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   let ox = 0, oy = 0, vis = Math.min(w, h);
@@ -430,8 +432,8 @@ function occluded(x, y, z) {
 function toScreen(x, y, z, out) {
   const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15];
   if (cw <= 0) return false;
-  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * innerWidth;
-  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * innerHeight;
+  out[0] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / cw * 0.5 + 0.5) * VW;
+  out[1] = (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw * 0.5) * VH;
   return true;
 }
 function pick(cx, cy, rad) {
@@ -707,7 +709,7 @@ function label(key, text, cls) {
 }
 const sp = [0, 0];
 function place(el, x, y, z, dy) {
-  const ok = toScreen(x, y, z, sp) && !occluded(x, y, z) && sp[0] > -50 && sp[0] < innerWidth + 50;
+  const ok = toScreen(x, y, z, sp) && !occluded(x, y, z) && sp[0] > -50 && sp[0] < VW + 50;
   el.style.display = ok ? '' : 'none';
   if (ok) el.style.transform = `translate(${Math.round(sp[0] + 10)}px,${Math.round(sp[1] + (dy || -10))}px)`;
 }

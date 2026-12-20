@@ -15,7 +15,6 @@ function createPresence(state, render, sync) {
   }
   function join() {
     leave();
-    if (!configured && location.hostname.endsWith('.github.io')) return;
     let ws;
     try { ws = socket = new WebSocket(endpoint); } catch { return; }
     ws.onmessage = event => {

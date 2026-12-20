@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { json2satrec } from '../node_modules/satellite.js/dist/io.js';
 import { propagate, gstime, sgp4 } from '../node_modules/satellite.js/dist/propagation.js';
 import { eciToEcf, ecfToLookAngles, geodeticToEcf, eciToGeodetic } from '../node_modules/satellite.js/dist/transforms.js';
@@ -7,4 +8,5 @@ import { sunPos } from '../node_modules/satellite.js/dist/sun.js';
 import { jday } from '../node_modules/satellite.js/dist/ext.js';
 window.THREE = THREE;
 window.OrbitControls = OrbitControls;
+window.mergeGeometries = mergeGeometries;
 window.SAT = { json2satrec, sgp4, propagate, gstime, eciToEcf, ecfToLookAngles, geodeticToEcf, eciToGeodetic, sunPos, jday };

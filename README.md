@@ -6,36 +6,38 @@ Two browser pages built on the same live orbit engine:
 - Open the **online** list and select a player to center the globe on them. Everyone connected to the same server shares one room. Callsigns are public, temporary and unverified. Other players see your jumps and current ride; since your destination is the satellite nearest you, the one you finish on hints at your rough region. Scores stay in your browser.
 - **Orbit Now** (`/tracker/`): a 3D globe with every active satellite where it is right now. Tap a dot to identify it and trace its orbit, filter by group, speed up time, or pick a location to get a sky chart and the next visible ISS passes.
 
-Live site (once Pages is switched on, see below): https://cyh5340.github.io/satellite_jumper/
+Live site: the Worker's address, `https://satellite-jumper.<your-subdomain>.workers.dev` (see [Deploy](#deploy)).
 
 ## How the data stays current
 
 Nobody streams satellite positions. The US Space Force's 18th Space Defense Squadron tracks objects with radar and telescopes and publishes their orbits as element sets on Space-Track.org. CelesTrak republishes them, refreshed about every 2 hours, along with each satellite's status (active, dead, decayed).
 
 1. Every 6 hours, a GitHub Action runs `scripts/update_data.py`. It downloads CelesTrak's active satellites, the four big debris clouds and the group lists used to label them, drops element sets too old to trust (14 days for low orbits, 60 for high ones), and writes `data/objects.csv`.
-2. The Action deploys the site with that fresh file to GitHub Pages. The data is not committed, so the repo doesn't grow with every update. The copy of `data/objects.csv` in the repo is only a fallback snapshot.
+2. The Action deploys the site with that fresh file to Cloudflare Workers. The data is not committed, so the repo doesn't grow with every update. The copy of `data/objects.csv` in the repo is only a fallback snapshot.
 3. In the browser, `lib/vendor.js` (three.js and satellite.js) turns those orbits into positions many times a second with the SGP4 model.
 
 Two layers come straight to the browser, with nothing from your device sent along: the clouds, from Matt Eason's [Live Cloud Maps](https://clouds.matteason.co.uk/), rebuilt every 3 hours from EUMETSAT's infrared images, and the aurora, from NOAA SWPC's [OVATION forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast) for the next hour or so, refetched every 10 minutes while the page is open. Infrared shows how cold things are, so only the map's coldest values count as cloud: snowy winter land (Siberia, Canada, Tibet, Antarctica) still looks overcast, and warm low cloud, such as the decks off Peru and California, is missing. If the cloud map cannot load, the static one in `img/` is used. The Moon and planets are computed, not downloaded.
 
 So newly launched satellites appear once they are cataloged, and ones that reenter or stop being tracked drop out at the next refresh. CelesTrak asks for one download per group per update cycle and for clients to stop at the first error; the script follows both.
 
-## Multiplayer hosting
+## Deploy
 
-Run one persistent Node.js process with `npm ci --omit=dev` and `npm start`. The server listens on `PORT` (default 8000). Serve it behind HTTPS with WebSocket upgrades enabled on `/live`. Presence is in memory. The server relays player-reported moves and does not verify scores or enforce jump physics.
+The site and the multiplayer room run on Cloudflare Workers: `wrangler.jsonc` serves this folder as static assets (minus `.assetsignore`) and `worker.js` runs the room on `/live` in a Durable Object, which the free plan covers. The browser connects to `/live` on the same host, so nothing needs configuring.
 
-To use the existing scheduled Pages deployment, set the GitHub Actions repository variable `MULTIPLAYER_URL` to your server's secure WebSocket endpoint, such as `wss://game.example.org/live`. Redeploy Pages. Without this setting, Pages runs in solo mode. If the connection drops, play continues locally and the browser retries.
+`.github/workflows/deploy.yml` refreshes the orbit data and runs `wrangler deploy` on every push to `main`, every six hours and on demand. One-time setup:
 
-On Cloudflare Workers, `wrangler.jsonc` serves this folder as the site and `worker.js` runs the same room on `/live` in a Durable Object, which the free plan covers. Deploy with `npx wrangler deploy`, or connect the repository in the Cloudflare dashboard (Workers Builds) to redeploy on every push to `main`. To give the Pages site the same room, set `MULTIPLAYER_URL` to `wss://<worker>.workers.dev/live`. The Worker serves the orbit data as committed, while the Pages deployment refreshes it every six hours. To check any room, run `node scripts/check_live.mjs <its wss:// URL>`; with no argument it checks the local server.
+1. In Cloudflare, create an API token from the **Edit Cloudflare Workers** template, and copy your account ID (Workers & Pages overview).
+2. In GitHub, **Settings → Secrets and variables → Actions → New repository secret**: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+3. If the repository is connected to Workers Builds in the Cloudflare dashboard, disconnect it, or each push deploys the committed data snapshot over the fresh one.
+4. Run **Actions → Refresh orbits and deploy → Run workflow** once.
 
-When hosting the entire site with Node, the browser connects to the same host automatically. Schedule the Python refresh command below every six hours on that host. Reload open tabs to pick up the new catalog. Players on different snapshots may see slightly different positions.
-
-## GitHub Pages setup
-
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. Run the workflow once from the **Actions** tab (**Refresh orbits and deploy → Run workflow**), or push to `main`.
+To check the room, run `node scripts/check_live.mjs wss://<worker>.workers.dev/live`; with no argument it checks the local server.
 
 GitHub pauses scheduled workflows in public repositories after 60 days without any repository activity. If the data stops refreshing, re-enable the workflow from the Actions tab.
+
+### Self-hosting with Node
+
+Run one persistent Node.js process with `npm ci --omit=dev` and `npm start`. The server listens on `PORT` (default 8000). Serve it behind HTTPS with WebSocket upgrades enabled on `/live`. Presence is in memory. The server relays player-reported moves and does not verify scores or enforce jump physics. Schedule the Python refresh command below every six hours on that host; reload open tabs to pick up the new catalog. Players on different snapshots may see slightly different positions. A page hosted elsewhere can join a room on another host by setting `<meta name="multiplayer" content="wss://…/live">` in `index.html`. If the connection drops, play continues locally and the browser retries.
 
 ## Run it locally
 
@@ -44,7 +46,10 @@ python3 scripts/update_data.py data/objects.csv   # optional: fresh data
 npm ci
 npm start                                      # open http://localhost:8000 in two browsers
 npm test                                       # run separately to test the presence server
+npm run perf:mobile                            # phone-emulated frame times, while npm start runs
 ```
+
+More in [docs/testing.md](docs/testing.md) (tests, room check, mobile benchmark and its latest results) and [docs/architecture.md](docs/architecture.md) (how the pages, propagation, rendering and multiplayer room fit together).
 
 The pages must be served over HTTP (not opened as files) because they load the data with `fetch`.
 
@@ -64,11 +69,16 @@ npm run build:vendor
 | `tracker/index.html` | The live tracker |
 | `lib/vendor.js` | three.js r186 + satellite.js 7.2.0, built from `src/vendor.js` |
 | `earth.js` | Shared Earth, atmosphere, stars and auto exposure for both pages |
+| `eva.js` | Astronaut and satellite models for the ride view and title screen |
+| `worker.js`, `wrangler.jsonc` | The multiplayer room on Cloudflare Workers (Durable Object) |
 | `img/` | Earth textures (seasonal day, city lights, clouds, relief and water) and the Milky Way |
 | `data/bsc5.bin` | Yale Bright Star Catalogue, for the real night sky |
 | `data/objects.csv` | Orbital elements, one object per row (fallback copy; replaced on each deploy) |
 | `scripts/update_data.py` | Downloads and filters CelesTrak data (standard library only) |
-| `.github/workflows/pages.yml` | Scheduled refresh and Pages deploy |
+| `scripts/check_live.mjs`, `scripts/mobile_perf.mjs` | Room check and mobile frame-time benchmark |
+| `test/` | `npm test` suites |
+| `docs/` | Architecture and testing notes |
+| `.github/workflows/deploy.yml` | Scheduled data refresh and Cloudflare deploy |
 
 ## 3D scene
 
