@@ -300,6 +300,53 @@ function createEVA(renderer) {
   // Other satellites the game points out: a stand-in with a bigger body than this one, so that it still reads as a
   // satellite at the smallest size it is drawn at (body, deck and tilted wings), instanced.
   // ponytail: one shape for every satellite; real ones differ (Starlink is a flat panel with one wing)
+  // Decorations the player picks (render.setDeco). Bulbs and neon are drawn as the eye sees a small light, not exposed
+  // with the scene: a bright core in a soft halo, visible by day and night alike. Two small lights cast their colour on
+  // the suit, which shows once the exposure opens up at night; they stay in the scene at zero when unused, so switching
+  // decorations never recompiles the materials. Added after the merge above, so they stay separate and can be hidden.
+  const haloTex=(()=>{
+    const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,0,32,32,32);
+    for(const [k,a] of [[0,1],[.15,.95],[.35,.3],[1,0]]) g.addColorStop(k,`rgba(255,255,255,${a})`);
+    x.fillStyle=g; x.fillRect(0,0,64,64); return new T.CanvasTexture(c);
+  })();
+  const BULB=[0xff3b30,0xffcc00,0x34c759,0x0a84ff,0xff9f0a,0xffffff], twinkle=[], decos={string:[],tree:[]};
+  function bulbs(kind,parent,points){
+    const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points.flat(),3)), base=new Float32Array(points.length*3), c=new T.Color();
+    points.forEach((_,i)=>c.setHex(BULB[i%BULB.length]).toArray(base,i*3));
+    g.setAttribute('color',new T.BufferAttribute(base.slice(),3));
+    const pts=new T.Points(g,new T.PointsMaterial({size:.15,map:haloTex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    pts.userData.base=base; pts.frustumCulled=false; pts.visible=false; parent.add(pts); twinkle.push(pts); decos[kind].push(pts);
+  }
+  // A ring of bulbs round the torso and backpack (which sits behind it, toward -z), at height y.
+  const round=(n,y,tilt=0,grow=0)=>Array.from({length:n},(_,i)=>{const a=i/n*2*PI; return [(.32+grow)*Math.cos(a),y+tilt*Math.sin(a)-.025*Math.abs(Math.sin(a*4)),-.13+(.33+grow)*Math.sin(a)];});
+  // String lights: two sagging loops round the chest and the backpack.
+  bulbs('string',torso,[...round(28,.3,.05),...round(28,.5,-.04)]);
+  // Christmas tree: lights wound round the astronaut as round a tree, from the neck down, then down each leg.
+  bulbs('tree',torso,Array.from({length:60},(_,i)=>{const u=i/60,a=u*PI*8,g=.03*u; return [(.3+g)*Math.cos(a),.62-u*.66,-.13+(.33+g)*Math.sin(a)];}));
+  [-1,1].forEach((s,i)=>{
+    const coil=(r,y0,y1,n,turns)=>Array.from({length:n},(_,k)=>{const u=k/n,a=u*turns*2*PI+s; return [r*Math.cos(a),y0+(y1-y0)*u,r*Math.sin(a)];});
+    bulbs('tree',legs[i],coil(.125,-.03,-.37,12,2)); bulbs('tree',knees[i],coil(.11,-.03,-.34,12,2));
+  });
+  const glow=[attach(torso,new T.PointLight(0xffd9a8,0,1.6,2),0,.35,.4),attach(torso,new T.PointLight(0xffd9a8,0,1.6,2),0,.45,-.6)];
+  // Neon: glowing tubes down the outside of each limb, the backpack's edges and round the helmet ring, so the
+  // astronaut's outline shows on the night side. Each tube rides the joint it is on, inside a wider faint glow.
+  const neonMat=new T.MeshBasicMaterial({toneMapped:false}), neonGlow=new T.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending});
+  const neon=[], UP=new V(0,1,0);
+  function strip(p,a,b){
+    const A=new V(...a), B=new V(...b);
+    for(const [r,m] of [[.009,neonMat],[.024,neonGlow]]){
+      const t=new T.Mesh(new T.CylinderGeometry(r,r,A.distanceTo(B),10),m);
+      t.position.copy(A).add(B).multiplyScalar(.5); t.quaternion.setFromUnitVectors(UP,B.clone().sub(A).normalize());
+      t.visible=false; p.add(t); neon.push(t);
+    }
+  }
+  [-1,1].forEach((s,i)=>{
+    strip(arms[i],[s*.13,-.02,0],[s*.12,-.29,0]); strip(arms[i],[s*.09,-.33,0],[s*.08,-.57,.1]); // upper arm, forearm
+    strip(legs[i],[s*.175,-.05,0],[s*.175,-.36,0]); strip(knees[i],[s*.13,-.03,0],[s*.12,-.33,.02]); // thigh, shin
+    strip(torso,[s*.265,0,-.3],[s*.265,.66,-.3]); // backpack edges
+  });
+  for(const [r,m] of [[.009,neonMat],[.024,neonGlow]]){ const ring=new T.Mesh(new T.TorusGeometry(.215,r,10,48),m); ring.rotation.x=PI/2; ring.position.y=.6; ring.visible=false; torso.add(ring); neon.push(ring); }
+  const NEON={'neon-blue':0x19e6ff,'neon-pink':0xff2bd6,'neon-green':0x39ff6a}, GLOW_LIGHT=.02; // GLOW_LIGHT: the suit lights' intensity
   const MAXI=256, icons=[[foil,4.4,3.1,3.6,-1.65,0],[alloy,4.6,.2,3.8,-.1,0],[cells,19.6,.1,3.4,-1.65,.59]].map(([m,w,h,d,y,tilt])=>{
     const im=new T.InstancedMesh(new T.BoxGeometry(w,h,d).rotateX(tilt).translate(0,y,0),m,MAXI);
     im.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXI*3).fill(1),3);
@@ -314,10 +361,13 @@ function createEVA(renderer) {
   Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.1,far:12});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=.004; sun.shadow.bias=-.0002;
-  // Helmet lamps: they only show when the exposure opens up in Earth's shadow.
+  // Helmet lamps, one each side of the helmet as on NASA's suit (its LED helmet lights). Off, they are a glow that only
+  // shows once the exposure opens up in Earth's shadow; switched on (light.lamp) they light what they point at. In
+  // vacuum nothing scatters the light, so there is no visible beam: only the lit patch, with black shadows.
+  const LAMP_OFF=.15, LAMP_ON=3, lamps=[];
   for(const s of [-1,1]){
-    const lamp=attach(head,new T.SpotLight(0xfff1dc,.15,9,.45,.5,2),s*.178,.128,.19);
-    lamp.target=attach(head,new T.Object3D(),s*.12,-.25,2);
+    const lamp=attach(head,new T.SpotLight(0xfff1dc,LAMP_OFF,9,.6,.5,2),s*.178,.128,.19);
+    lamp.target=attach(head,new T.Object3D(),s*.12,-1.8,2); lamps.push(lamp); // about 40° down: a pool around the feet
   }
   let turn=0, tilt=0, previous=0, landing=0;
   // face: which way the astronaut faces on the deck (yaw, PI is ahead). The camera stays put, so a jump behind is seen as one.
@@ -326,7 +376,7 @@ function createEVA(renderer) {
   let orbit=0, elevation=.18, zoom=1, drag=null;
   const screen=document.querySelector('#screen');
   screen.addEventListener('pointerdown',e=>{
-    if(e.target!==screen || !document.querySelector('#setup').hidden)return;
+    if(e.target.closest('input,select,button,a,label,textarea'))return; // controls keep their taps; anywhere else turns the view
     drag=e; screen.setPointerCapture(e.pointerId);
   });
   screen.addEventListener('pointermove',e=>{
@@ -371,7 +421,13 @@ function createEVA(renderer) {
   // others: [{p, q, lit: 0-1}], satellites to draw as models. Positions are in this frame, metres from the deck.
   // deck: the heading of the satellite you stand on (or left), in this frame; jump.qb: the one you jump to.
   const Q29=new T.Quaternion().setFromAxisAngle(Y,.29);
-  return function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
+  function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
+    for(const p of twinkle) if(p.visible){
+      const c=p.geometry.attributes.color, a=c.array, b=p.userData.base;
+      for(let i=0;i<a.length;i+=3){const k=.35+.65*Math.max(0,Math.sin(t*2.3+i*1.7)); a[i]=b[i]*k; a[i+1]=b[i+1]*k; a[i+2]=b[i+2]*k;}
+      c.needsUpdate=true;
+    }
+    for(const l of glow) l.intensity=(l.userData.on||0)*GLOW_LIGHT*(.85+.15*Math.sin(t*3.1));
     const a=innerWidth/innerHeight, narrow=a<.92, k=jump?jump.k:0;
     if(jump && !previous) faceA=face;
     if(previous && !jump) landing=t;
@@ -433,6 +489,7 @@ function createEVA(renderer) {
       for(const im of icons){ im.setMatrixAt(i,m4); im.setColorAt(i,shade); }
     }
     for(const im of icons){ im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; }
+    for(const l of lamps) l.intensity=light.lamp?LAMP_ON:LAMP_OFF;
     sun.position.copy(light.sun).multiplyScalar(6);
     sun.color.copy(light.color);
     scene.environment=light.env;
@@ -440,5 +497,13 @@ function createEVA(renderer) {
     renderer.clearDepth();
     renderer.render(scene,cam);
     renderer.autoClear=true;
+  }
+  render.setSuit=hex=>fabric.color.set(hex); // the soft suit; the hard torso and helmet stay white
+  render.setDeco=kind=>{
+    for(const [k,list] of Object.entries(decos)) for(const o of list) o.visible=k===kind;
+    for(const m of neon) m.visible=kind in NEON;
+    if(kind in NEON){ neonMat.color.setHex(NEON[kind]); neonGlow.color.setHex(NEON[kind]); }
+    for(const l of glow){ l.userData.on=kind in NEON?1:kind?.5:0; l.color.setHex(kind in NEON?NEON[kind]:0xffd9a8); }
   };
+  return render;
 }

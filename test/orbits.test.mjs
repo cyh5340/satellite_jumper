@@ -1,5 +1,5 @@
 // The geostationary game only works if the belt links up at its jump reach, so check in the current data that most
-// of it is one group, jump by jump, and that every destination in that group has enough starting points. Also check
+// of it is one group, jump by jump: you start in that group, on the satellite nearest you. Also check
 // the shape of a jump: it spans the gap exactly and leaves and lands above both decks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,8 @@ const {ORBITS, ease} = new Function(html.match(/const CAT_KEYS[\s\S]*?\n\};/)[0]
 const rows = fs.readFileSync(new URL('../data/objects.csv', import.meta.url), 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
 const when = new Date(rows.map(f => f[3]).sort()[rows.length >> 1].slice(0, 19) + 'Z'); // median epoch of the data
 
-test('the geostationary belt links up at its reach, with enough starts for every destination', () => {
-  const geo = ORBITS.geo, belt = rows.map(f => ({n: +f[4], e: +f[5], f})).filter(geo.dest).map(({f}) => {
+test('the geostationary belt links up at its reach', () => {
+  const geo = ORBITS.geo, belt = rows.map(f => ({n: +f[4], e: +f[5], f})).filter(geo.start).map(({f}) => {
     const rec = SAT.json2satrec({NORAD_CAT_ID: f[0], OBJECT_NAME: f[1], EPOCH: f[3], MEAN_MOTION: f[4], ECCENTRICITY: f[5], INCLINATION: f[6], RA_OF_ASC_NODE: f[7], ARG_OF_PERICENTER: f[8], MEAN_ANOMALY: f[9], BSTAR: f[10], MEAN_MOTION_DOT: f[11], MEAN_MOTION_DDOT: f[12]});
     return {name: f[1], p: SAT.propagate(rec, when).position};
   });
@@ -24,10 +24,6 @@ test('the geostationary belt links up at its reach, with enough starts for every
     if (q.length > big.length) big = q;
   }
   assert.ok(big.length >= 0.85 * belt.length, `only ${big.length} of ${belt.length} geostationary satellites link up`);
-  for (const end of big) {
-    const starts = big.filter(s => km(s, end) > geo.from[0] && km(s, end) < geo.from[1]).length;
-    assert.ok(starts >= 10, `${end.name}: only ${starts} starting points link up with it`);
-  }
 });
 
 test('a jump spans the gap exactly and eases out of one deck and into the next', () => {
