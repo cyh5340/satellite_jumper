@@ -297,6 +297,9 @@ function createEVA(renderer) {
     }
   }
   const busB=bus.clone(); busB.visible=false; scene.add(busB); // the satellite being jumped to
+  // Other players riding the same satellite, standing round the deck. Cloned before the lamps and decorations go on,
+  // so they wear a plain suit and stand still. ponytail: three spots, more riders share them; add spots if crowds form.
+  const mates=[[1.3,.4,2.4],[-1.25,.55,-2.2],[.2,-1.35,.3]].map(([x,z,yaw])=>{ const m=pilot.clone(); m.position.set(x,.026,z); m.rotation.y=yaw; m.visible=false; bus.add(m); return m; });
   // Other satellites the game points out: a stand-in with a bigger body than this one, so that it still reads as a
   // satellite at the smallest size it is drawn at (body, deck and tilted wings), instanced.
   // ponytail: one shape for every satellite; real ones differ (Starlink is a flat panel with one wing)
@@ -503,6 +506,7 @@ function createEVA(renderer) {
     renderer.render(scene,cam);
     renderer.autoClear=true;
   }
+  render.setCrew=n=>mates.forEach((m,i)=>m.visible=i<n);
   render.setSuit=hex=>fabric.color.set(hex); // the soft suit; the hard torso and helmet stay white
   render.setDeco=kind=>{
     for(const [k,list] of Object.entries(decos)) for(const o of list) o.visible=k===kind;

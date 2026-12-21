@@ -882,6 +882,10 @@ function frame(now) {
     else if (!nightTold && !menu && phase === 'play' && !evaLight.lamp && now - tStart > 3500) { nightTold = true; toast('Night side. Tap Lights (or press L) to switch on your helmet lamps.', 3000); }
     // During a jump the camera swings out to the side and back, so the astronaut does not hide the satellite ahead.
     const swing = flight ? Math.sin(Math.PI * flight.k) * Math.min(0.45, 0.75 * Math.atan(Math.tan(25 * DEG) * camera.aspect)) : 0;
+    // Other players on the satellite under you (not mid-jump) stand on its deck.
+    const deckSat = menu ? -1 : flight ? flight.from : plat;
+    let crew = 0; for (const {p, to} of peers.values()) if (to === deckSat && (p.from === p.to || ms >= p.end)) crew++;
+    renderEVA.setCrew(crew);
     renderEVA(now/1000,menu,rideYaw+swing,ridePitch,rideDist,jump,evaLight,cam => {
       // The orbital view is seen from where the astronaut is, looking the same way as the EVA camera in front of it.
       const view = menu ? menuCam.copy(cam) : camera;
