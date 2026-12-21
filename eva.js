@@ -315,7 +315,7 @@ function createEVA(renderer) {
     points.forEach((_,i)=>c.setHex(BULB[i%BULB.length]).toArray(base,i*3));
     g.setAttribute('color',new T.BufferAttribute(base.slice(),3));
     const pts=new T.Points(g,new T.PointsMaterial({size:.15,map:haloTex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
-    pts.userData.base=base; pts.frustumCulled=false; pts.visible=false; parent.add(pts); twinkle.push(pts); decos[kind].push(pts);
+    pts.userData={base,blink:kind==='tree'}; pts.frustumCulled=false; pts.visible=false; parent.add(pts); twinkle.push(pts); decos[kind].push(pts);
   }
   // A ring of bulbs round the torso and backpack (which sits behind it, toward -z), at height y.
   const round=(n,y,tilt=0,grow=0)=>Array.from({length:n},(_,i)=>{const a=i/n*2*PI; return [(.32+grow)*Math.cos(a),y+tilt*Math.sin(a)-.025*Math.abs(Math.sin(a*4)),-.13+(.33+grow)*Math.sin(a)];});
@@ -424,7 +424,12 @@ function createEVA(renderer) {
   function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
     for(const p of twinkle) if(p.visible){
       const c=p.geometry.attributes.color, a=c.array, b=p.userData.base;
-      for(let i=0;i<a.length;i+=3){const k=.35+.65*Math.max(0,Math.sin(t*2.3+i*1.7)); a[i]=b[i]*k; a[i+1]=b[i+1]*k; a[i+2]=b[i+2]*k;}
+      for(let i=0;i<a.length;i+=3){
+        // String lights twinkle softly; tree lights blink, changing pattern every 4 s: alternate, chase, all flash.
+        let k=.35+.65*Math.max(0,Math.sin(t*2.3+i*1.7));
+        if(p.userData.blink){const m=Math.floor(t/4)%3, n=i/3, s=Math.floor(t*(m===1?5:1.6)); k=(m===0?(n+s)%2===0:m===1?(n+s)%3===0:s%2===0)?1:.06;}
+        a[i]=b[i]*k; a[i+1]=b[i+1]*k; a[i+2]=b[i+2]*k;
+      }
       c.needsUpdate=true;
     }
     for(const l of glow) l.intensity=(l.userData.on||0)*GLOW_LIGHT*(.85+.15*Math.sin(t*3.1));
