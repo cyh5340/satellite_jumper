@@ -3,7 +3,7 @@
 
 Usage:  python3 scripts/update_data.py data/objects.csv
 
-Runs in GitHub Actions every 6 hours (see .github/workflows/pages.yml). Standard library only.
+Runs in GitHub Actions every 6 hours (see .github/workflows/deploy.yml). Standard library only.
 
 CelesTrak asks for at most one download of each group per update cycle (about every 2 hours)
 and for clients to stop at the first error, so this script requests each group once, pauses

@@ -44,36 +44,83 @@ button{font:inherit;color:inherit;cursor:pointer}
 #tgtDist{font:400 clamp(26px,5vw,40px)/1.05 Bungee,Inter,sans-serif;color:var(--gold)}
 #tgtDist span{font:600 14px Inter,sans-serif;color:var(--mute);margin-left:6px}
 #stats{display:flex;gap:16px;align-items:center;font-weight:600}
-#stats b{font:400 22px Bungee,Inter,sans-serif;margin-right:5px}
+#stats i{font-style:normal}#stats b{font:400 22px Bungee,Inter,sans-serif;margin-right:5px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(8,22,44,.72);font-weight:700;font-size:14px;text-shadow:none}
+.btn[hidden]{display:none}
 .btn.hot{background:var(--accent);border-color:var(--accent);color:#05182c}
 .btn.big{min-height:54px;font-size:17px;padding:0 26px;border-radius:14px}
 #bottom{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:center;gap:12px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
 #bottom > *{pointer-events:auto}
 #bottom[hidden]{display:none}
 #rideInfo, #crew{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14px}
-#rideInfo span{display:block;color:var(--go)}
+#rideInfo{min-width:250px}
+#rideInfo span{display:block;color:var(--go);font-variant-numeric:tabular-nums}
+#rideInfo label{display:flex;align-items:center;gap:8px;color:var(--mute)}
+#fuel{flex:1;min-width:60px}
 #crew{position:fixed;top:94px;left:12px;max-height:38vh;overflow:auto;max-width:90vw}
 summary{cursor:pointer;color:var(--accent)}
 #list button{display:block;background:none;border:0;padding:7px 0;text-align:left}
 #list button:hover{color:var(--accent)}
+#facts{position:fixed;z-index:3;top:76px;right:12px;width:min(290px,calc(100vw - 24px));padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px}
+#facts[hidden]{display:none}
+#facts summary{font-weight:700}
+#facts b{display:block;margin:8px 0 2px;color:var(--gold)}
+#facts p{margin:0}
+#facts button{background:none;border:0;padding:8px 0 0;min-height:32px;color:var(--accent);font-weight:600}
 .lab.peer{background:#152744;color:#9ceaff;border-color:#68cfff}
+#trip{position:fixed;z-index:3;top:16px;left:50%;transform:translateX(-50%);width:min(440px,36vw);font-size:13px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
+#trip[hidden]{display:none}
+#trip div:first-child{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+#tripFrom{color:var(--mute);overflow:hidden;text-overflow:ellipsis}#tripTo{color:var(--go)}
+#track{position:relative;height:4px;margin:9px 0 8px;border-radius:2px;background:rgba(174,195,222,.28)}
+#track i{position:absolute;inset:0;border-radius:2px;background:var(--go);transform-origin:left}
+#track b{position:absolute;top:50%;left:0;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff;box-shadow:0 0 10px var(--go)}
+#track u{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:var(--ink);opacity:.55}
+#tripNow{color:var(--ink);font-size:13px}
+#facts,#crew,#jump{transition:opacity .35s,visibility .35s}
+.flying #facts,.flying #crew,.flying #jump{opacity:0;visibility:hidden}
+#gl{background:#000}
+#wait{display:inline-block;margin-left:14px;vertical-align:middle;width:120px;height:3px;border-radius:2px;overflow:hidden;background:rgba(174,195,222,.25)}
+#wait::after{content:'';display:block;width:40%;height:100%;background:#fe5724;animation:wait 1.1s ease-in-out infinite alternate}
+@keyframes wait{to{transform:translateX(150%)}}
 #toast{position:fixed;z-index:4;left:50%;top:22%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(3,9,21,.85);border:1px solid var(--line);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:calc(100vw - 32px)}
 #toast.on{opacity:1}
-@media (max-width:600px){#hud{padding:10px 12px}#stats{gap:10px;flex-wrap:wrap;justify-content:flex-end}#stats b{font-size:18px}#bottom{flex-wrap:wrap}#crew{top:112px}#rideInfo{font-size:12px}}
+#steer{position:fixed;z-index:3;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));padding:0 20px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;user-select:none;-webkit-user-select:none}
+#steer[hidden]{display:none}
+#steer > *{pointer-events:auto;touch-action:none}
+#stick{position:relative;width:132px;height:132px;border-radius:50%;border:1px solid var(--line);background:rgba(8,22,44,.55);cursor:pointer}
+#stick span{position:absolute;left:50%;top:50%;width:0;height:0;margin:-6px -8px;border:8px solid transparent;border-top-width:0;border-bottom:11px solid var(--mute);transform:rotate(var(--a)) translateY(-46px)}
+#stick span.on{border-bottom-color:var(--go)}
+#stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(174,195,222,.35)}
+#push{display:grid;gap:10px;width:112px}
+#push .btn{min-height:54px;touch-action:none}#push .btn.on{background:var(--go);color:#06140b}
+#push small{font-weight:600;opacity:.7}
+.aim{position:fixed;z-index:2;left:0;top:0;pointer-events:none;border-radius:50%}.aim[hidden]{display:none}
+#aimT{width:40px;height:40px;margin:-20px;border:2px dashed var(--ink)}
+#aimV{width:22px;height:22px;margin:-11px;border:3px solid var(--gold)}#aimV.ok{border-color:var(--go)}
+#aimV::after{content:"";position:absolute;inset:6px;border-radius:50%;background:currentColor;color:var(--gold)}#aimV.ok::after{color:var(--go)}
+@media (hover:none){#push small{display:none}}
+@media (max-width:600px){#trip{top:66px;left:12px;right:12px;width:auto;transform:none}#hud{padding:10px 12px}#stats{gap:10px;flex-wrap:wrap;justify-content:flex-end}#stats i{font-style:normal}#stats b{font-size:18px}#bottom{flex-wrap:wrap}#crew{top:112px}#facts{top:auto;right:6px;bottom:128px;width:min(250px,60vw);max-height:38vh;overflow:auto;font-size:12px}#rideInfo{font-size:12px}}
 </style>
 <div id="hud" hidden>
   <div id="tgtBox"><small id="tgtLbl">From home</small><div id="tgtDist">–</div></div>
   <details id="crew"><summary id="online">Solo</summary><div id="list"></div></details>
-  <div id="stats"><span><b id="jumps" class="num">0</b>jumps</span><span><b id="timer" class="num">0:00</b></span><button class="btn" id="quit">Leave</button></div>
+  <div id="stats"><span><b id="jumps" class="num">0</b><i id="jumpsWord">jumps</i></span><span><b id="timer" class="num">0:00</b></span><button class="btn" id="quit">Leave</button></div>
 </div>
 <div id="bottom" hidden>
-  <div id="rideInfo"><b id="ride"></b><span id="range"></span></div>
+  <div id="rideInfo"><b id="ride"></b><span id="range"></span><label>Fuel <meter id="fuel" min="0" max="1" low="0.25" high="0.5" optimum="1" value="1"></meter></label></div>
   <button class="btn" id="jump">Jump closest</button>
   <button class="btn" id="lamp" aria-pressed="false" title="Helmet lights (L)">Lights</button>
   <button class="btn" id="viewBtn">Map view</button>
 </div>
+<div id="trip" hidden><div><span id="tripFrom"></span><span id="tripTo"></span></div><div id="track"><i></i><b></b></div><small id="tripNow" class="num"></small></div>
+<div class="aim" id="aimT" hidden></div><div class="aim" id="aimV" hidden></div>
+<div id="steer" role="group" aria-label="Steer yourself" hidden>
+  <div id="stick" title="Arrow keys"><span style="--a:0deg"></span><span style="--a:90deg"></span><span style="--a:180deg"></span><span style="--a:270deg"></span><i></i></div>
+  <div id="push"><button class="btn" id="autoBtn" hidden>Autopilot</button><button class="btn" id="goBtn">Closer <small>W</small></button><button class="btn" id="brakeBtn">Brake <small>Space</small></button></div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
+<details id="facts" hidden><summary>In real life</summary><b id="factT"></b><p id="factP"></p><button id="factNext" type="button">Next fact</button></details>
 
 
 <style>
@@ -104,7 +151,7 @@ summary{cursor:pointer;color:var(--accent)}
   .pick span{font-size:10px}
   #bottom{gap:6px;padding:10px 6px 14px}
   #bottom .btn{font-size:12px;padding:0 8px}
-  #rideInfo{padding:6px;overflow-wrap:anywhere;flex:1}
+  #rideInfo{padding:6px;overflow-wrap:anywhere;flex:1;min-width:0}
 }
 .card .fine{max-width:none;font-size:13px;color:var(--mute)}
 .picks{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 18px}
@@ -145,11 +192,11 @@ summary{cursor:pointer;color:var(--accent)}
 </style>
 <div id="screen">
   <div class="card" id="cardStart">
-    <div class="kicker">1× REAL TIME · <span id="countTxt">…</span> OBJECTS</div>
+    <div class="kicker">1× REAL TIME · <span id="countTxt">…</span> OBJECTS<i id="wait" role="progressbar" aria-label="Loading"></i></div>
     <h1>Satellite <span>Jumper</span></h1>
     <button id="launch" class="btn big">Play</button>
     <div id="setup" hidden>
-    <p>You start on the satellite nearest you right now, in the orbit you choose. Jump between green satellites and see how far from home you get.</p>
+    <p>You start on the satellite nearest you right now, in the orbit you choose. Jump between green satellites and see how far from home you get. Your jetpack's fuel is limited: satellites flying your way are cheap to reach, crossing ones are not, and it refills while you ride.</p>
     <p><label>Public callsign <input id="callsign" maxlength="16" pattern="[A-Za-z0-9_\-]{1,16}" required autocomplete="off" title="Use letters, numbers, underscores or hyphens"></label></p>
     <p><label>Your location <input id="where" placeholder="34.05, -118.24" autocomplete="off" spellcheck="false" aria-describedby="whereMsg"></label> <button class="btn" id="locate" type="button">Locate me</button><br><small id="whereMsg"></small></p>
     <p><label>Suit <input type="color" id="suit" value="#eae9e1" title="Real suits are white: it reflects sunlight and keeps the astronaut cool"></label> <label>Lights <select id="deco"><option value="">None</option><option value="string">String lights</option><option value="tree">Christmas tree</option><option value="neon-blue">Neon blue</option><option value="neon-pink">Neon pink</option><option value="neon-green">Neon green</option></select></label></p>
@@ -166,38 +213,40 @@ summary{cursor:pointer;color:var(--accent)}
 <script src="lib/vendor.js"></script>
 <script src="earth.js"></script>
 <script src="eva.js"></script>
+<script src="facts.js"></script>
+<script src="flight.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
 const R = 6371, DEG = Math.PI / 180;
-const TMAX = 2, ATMOSPHERE_R = 1 + 100 / R; // in reach: catchable within TMAX seconds at a speed S that follows the reach
-let REACH = 800 / R, S = REACH / TMAX;
+const ATMOSPHERE_R = 1 + 100 / R;
+let REACH = 800 / R;
 const CAT_KEYS = ['starlink', 'constellations', 'navigation', 'comms', 'earth', 'stations', 'other', 'junk'];
 // Where to play. Low orbit is crowded (about 17,000 objects, typically 140 km apart). The geostationary
 // belt has about 590 active satellites around a 265,000 km ring, grouped in orbital slots 2-3° (1,500-2,200 km)
 // apart, so jumps there reach farther: at 4,000 km about 94% of the belt links up. Medium orbits (about 190, mostly
 // navigation satellites, typically 3,900 km apart) barely link up even at 6,000 km, so they are not offered.
 // start: which objects a game may begin on (the one nearest you); linked: start in the largest group whose members
-// are within reach of each other, so there is somewhere to jump; fit: radius to frame in map view; lift: raises the map camera out of the equator's plane, from which the
+// are within reach of each other on one tank, so there is somewhere to jump; fit: radius to frame in map view; lift: raises the map camera out of the equator's plane, from which the
 // belt would be seen edge-on as a line.
+const isJunk = s => s.cat === CAT_KEYS.indexOf('junk');
 const GEO = s => Math.abs(s.n - 1.0027) < 0.01 && s.e < 0.02;
 const ORBITS = {
   low: {name: 'Low Earth orbit', alt: 'up to 2,000 km', reach: 800, fit: 1.2, lift: 0, start: s => s.n > 11.25 && s.cat !== CAT_KEYS.indexOf('junk')},
   geo: {name: 'Geostationary', alt: '35,786 km', reach: 4000, fit: 7, lift: 0.5, start: GEO, linked: true}
 };
-// Jumps fly straight from one satellite to the other as they move: in free fall nothing bends the line you push off
-// along. (eva.js keeps the astronaut level with a deck it passes close to, rather than cutting through it.)
-// ease spaces it out: metres flown at progress k (0-1) of a jump D metres long. It grows exponentially out of one
-// satellite and shrinks the same way into the next, so each doubling of the distance takes as long and both ends move
-// at a few metres a second. Leaving takes the first 35%, as there is little to see once the deck has dropped away.
-const ease = (k, D) => { const L = Math.log1p(D / 0.6), f = u => 0.3 * Math.expm1(L * u); return k < 0.35 ? f(k / 0.35) : D - f((1 - k) / 0.65); };
+// Fuel is counted as the speed the jetpack can still add, km/s, as real spacecraft do; hopCost (flight.js) says what a
+// hop takes. TANK covers any hop along the geostationary belt; head-on ones in low orbit stay out of reach.
+const TANK = 15, REFUEL = TANK / 60; // a working satellite fills the tank in a minute; junk has a quarter of that to give
 const fmtKm = u => Math.round(u * R).toLocaleString();
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // ---------- scene ----------
 const canvas = $('#gl');
-const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const film = document.createElement('canvas').getContext('webgl2')?.getExtension('EXT_color_buffer_float'); // then edges are smoothed in createPost's buffer, not twice
+const renderer = new THREE.WebGLRenderer({canvas, antialias: !film, powerPreference: 'high-performance'});
+const post = film ? createPost(renderer) : null, pace = createPacer(); let sharp = 1; // sharp: share of the full resolution drawn, less on slow machines
+unexposed.renderer = renderer; unexposed.on = !!post;
 renderer.setClearColor(0x000000, 1);
 renderer.toneMapping = THREE.NeutralToneMapping;
 const renderEVA = createEVA(renderer);
@@ -223,18 +272,23 @@ camera.layers.enable(sky.UI);
 
 const canvasTex = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 // Position marker: a thin ring around a dot. Markers and lines are interface, so not tone mapped.
-const player = new THREE.Sprite(new THREE.SpriteMaterial({sizeAttenuation: false, depthTest: false, transparent: true, toneMapped: false, map: canvasTex(x => {
+const player = new THREE.Sprite(display(new THREE.SpriteMaterial({sizeAttenuation: false, depthTest: false, transparent: true, map: canvasTex(x => {
   x.strokeStyle = x.fillStyle = '#e6f6ff'; x.lineWidth = 5;
   x.beginPath(); x.arc(64, 64, 44, 0, Math.PI * 2); x.stroke();
   x.beginPath(); x.arc(64, 64, 9, 0, Math.PI * 2); x.fill();
-})}));
+})})));
 player.renderOrder = 10; player.visible = false; player.layers.set(sky.UI); scene.add(player);
-const trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(32 * 3), 3)), new THREE.LineBasicMaterial({color: '#ffc14d', transparent: true, opacity: 0.8, toneMapped: false}));
+const trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(32 * 3), 3)), display(new THREE.LineBasicMaterial({color: '#ffc14d', transparent: true, opacity: 0.8})));
 trail.visible = false; trail.frustumCulled = false; trail.layers.set(sky.UI); scene.add(trail);
 
 // ---------- time ----------
-let offset = 0, baseMs = Date.now(), needFull = true;
-const simNow = () => Date.now() + offset;
+// realNow: the clock shared with other players. simNow: the sky's, which runs ahead by the time your crossings took, as
+// they are flown in full and shown as a time-lapse (skew: past ones; flight.ahead: the one under way). Leaving resets it.
+let offset = 0, skew = 0, baseMs = Date.now(), needFull = true;
+// Date.now() counts whole milliseconds, up to a seventh of a frame out, which shows as judder at 200 times real time: so
+// time runs on the frames' own clock, tick, set right (epoch) whenever the computer's clock has moved.
+let epoch = Date.now() - performance.now(), tick = performance.now();
+const realNow = () => epoch + (document.hidden ? performance.now() : tick) + offset, simNow = () => realNow() + skew + (flight ? flight.ahead * 1000 : 0);
 document.addEventListener('visibilitychange', () => { needFull = true; });
 const jdOf = ms => ms / 864e5 + 2440587.5;
 const tRel = ms => (ms - baseMs) / 1000;
@@ -283,13 +337,14 @@ function buildPoints() {
   geo.setAttribute('aW', new THREE.BufferAttribute(W, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aT0', new THREE.BufferAttribute(T0, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aState', new THREE.BufferAttribute(ST, 1).setUsage(THREE.DynamicDrawUsage));
-  satU = {uT: {value: 0}, uSun: {value: sunV}, uPx: {value: 2.4 * renderer.getPixelRatio()}, uK: {value: 4}, uMax: {value: 2.4}, uBoost: {value: 1}, uTime: {value: 0}, uRing: {value: 0}};
+  geo.setAttribute('aJunk', new THREE.BufferAttribute(Float32Array.from(sats, s => +isJunk(s)), 1));
+  satU = {uT: {value: 0}, uSun: {value: sunV}, uPx: {value: 2.4 * renderer.getPixelRatio()}, uK: {value: 4}, uMax: {value: 2.4}, uBoost: {value: 1}, uTime: {value: 0}, uRing: {value: 0}, uShown: unexposed.uniform, uFilm: {value: post ? 2.2 : 1}};
   const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
     uniforms: satU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     // uRing: in the ride view the marked satellites are drawn as models (eva.js), so they get a bare ring this
     // many pixels across around the model instead of a dot.
     vertexShader: `uniform float uT, uPx, uK, uMax, uBoost, uTime, uRing; uniform vec3 uSun;
-      attribute vec3 aAxis; attribute float aW, aT0, aState; varying vec3 vC; varying float vA, vRing;
+      attribute vec3 aAxis; attribute float aW, aT0, aState, aJunk; varying vec3 vC; varying float vA, vRing, vJunk;
       void main(){
         int st = int(aState + 0.5);
         if (st == 4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
@@ -304,13 +359,16 @@ function buildPoints() {
         if (st == 2) { col = vec3(0.3, 1.0, 0.55); al2 = 1.0; base = max(base * 2.6, 9.0 * uBoost * uPx / 2.4); vRing = 1.0; }
         if (st == 3) { col = vec3(1.0, 0.8, 0.3); al2 = 1.0; base = max(base * 3.0, (13.0 + 3.0 * sin(uTime * 6.0)) * uBoost * uPx / 2.4); vRing = 1.0; }
         if (st > 0 && uRing > 0.0) { base = st == 3 ? uRing * (1.2 + 0.06 * sin(uTime * 6.0)) : uRing; vRing = st == 1 ? 2.0 : 3.0; }
+        vJunk = aJunk * (vRing > 0.0 ? 0.0 : 1.0 + mod(position.x * 97.0, 6.0));
+        if (vJunk > 0.0) { base *= 1.35; if (st == 0) { col = vec3(1.0, 0.36, 0.12) * mix(0.2, 0.75, lit); al2 = 0.8; } } // junk: rust-coloured, jagged dots
         gl_PointSize = base; vC = col; vA = al2;
       }`,
-    fragmentShader: `varying vec3 vC; varying float vA, vRing;
-      void main(){ float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard;
+    fragmentShader: `uniform float uShown, uFilm; varying vec3 vC; varying float vA, vRing, vJunk;
+      void main(){ vec2 pc = gl_PointCoord - 0.5; float r = length(pc); if (r > 0.5) discard;
+        if (vJunk > 0.0) { float an = atan(pc.y, pc.x) + vJunk; r /= 0.62 + 0.24 * sin(3.0 * an) + 0.14 * sin(5.0 * an + 1.0); if (r > 0.5) discard; }
         float a = vRing > 1.5 ? smoothstep(vRing > 2.5 ? 0.07 : 0.045, 0.0, abs(r - 0.43))
           : vRing > 0.5 ? max(smoothstep(0.24, 0.1, r), smoothstep(0.07, 0.0, abs(r - 0.42))) : smoothstep(0.5, 0.08, r);
-        gl_FragColor = vec4(vC, a * vA); }`
+        gl_FragColor = vec4(pow(vC, vec3(uFilm)) * uShown, a * vA); }`
   }));
   pts.frustumCulled = false; pts.layers.set(sky.UI); scene.add(pts); satPts = pts;
 }
@@ -349,7 +407,7 @@ async function loadData() {
 
 // ---------- game state ----------
 let phase = 'menu', mode = 'map', pref = 'ride', orbitKey = 'low', plat = -1, flight = null;
-let jumps = 0, tStart = 0, cands = [], reachAt = 0;
+let jumps = 0, tStart = 0, cands = [], reachAt = 0, fuel = TANK;
 try { pref = localStorage.getItem('jumper.mode') === 'map' ? 'map' : 'ride'; } catch (e) {}
 const PP = new THREE.Vector3(), PV = new THREE.Vector3(), tmp = [0, 0, 0], tmpV = [0, 0, 0];
 
@@ -359,10 +417,11 @@ const presence = createPresence(() => ({
   name: $('#callsign').value,
   from: sats[flight ? flight.from : plat].id,
   to: sats[flight ? flight.to : plat].id,
-  start: flight ? flight.t0 * 1000 : 0,
-  end: flight ? flight.t1 * 1000 : 0
+  // The crossing. The last metres after it take as long as you like: others see you beside the satellite, and on its deck once you publish that you are.
+  start: flight ? Math.max(flight.t0 * 1000, realNow() - 15000) : 0,
+  end: flight ? Math.max(flight.t1 * 1000, realNow() - 14000) : 0
 }), updateCrew, now => {
-  const correction = now - simNow();
+  const correction = now - realNow();
   if (flight) {
     flight.t0 += correction / 1000;
     flight.t1 += correction / 1000;
@@ -389,7 +448,7 @@ function updateCrew(players, self) {
       if (!peer) {
         const sprite = player.clone();
         sprite.scale.setScalar(0.042);
-        sprite.material = player.material.clone();
+        sprite.material = display(player.material.clone());
         sprite.material.color.set(0x80dbff);
         sprite.material.depthTest = true;
         scene.add(sprite);
@@ -412,48 +471,54 @@ function updateCrew(players, self) {
     $('#list').append(row);
   }
 }
-function updatePeers(ms, tr) {
-  for (const {sprite, p, from, to} of peers.values()) {
-    const pos = sprite.position;
+// Others' jumps are flown here too, from the same two satellites. Their sky runs at its own time, so what is shown is
+// how far along they are and how far off the straight line between the satellites as you see them.
+function updatePeers(tr) {
+  const ms = realNow();
+  for (const peer of peers.values()) {
+    const {sprite, p, from, to} = peer, pos = sprite.position;
     pos.fromArray(posAt(to, tr, tmp));
     if (from !== undefined && from !== to && ms < p.end) {
-      const k = Math.max(0, (ms - p.start) / (p.end - p.start));
-      const blend = Math.max(0, (k - 0.6) / 0.4) ** 2;
-      const destination = pos.clone();
-      pos.fromArray(posAt(from, tRel(p.start), tmp))
-        .lerp(new THREE.Vector3().fromArray(posAt(to, tRel(p.end), tmp)), k)
-        .lerp(destination, blend);
+      if (peer.start !== p.start) { // ponytail: with a full tank, as their fuel is not sent; it only matters for the longest hops
+        const a = stateOf(from, simNow()), b = stateOf(to, simNow()), n = a && Math.hypot(...a.p), u = a && a.p.map(x => x / n);
+        peer.start = p.start; peer.sim = a && b && simulateHop(a, b, new THREE.Quaternion().setFromUnitVectors(Y, new THREE.Vector3(...u)).toArray(), TANK);
+      }
+      const S = peer.sim, far = new THREE.Vector3().fromArray(posAt(from, tr, tmp));
+      if (!S) pos.lerp(far, 1 - THREE.MathUtils.smoothstep(ms, p.start, p.end));
+      else {
+        const w = (ms - p.start) / 1000 - LEAD; let i = 0; while (i < S.n - 1 && S.wall[i] < w) i++;
+        const A = S.a[i], B = S.b[i], f = Math.hypot(...A) / (Math.hypot(...A) + Math.hypot(...B)), off = A.map((x, k) => -(x + (B[k] - x) * f) / (1000 * R));
+        pos.lerp(far, 1 - f).add(far.fromArray(off));
+      }
     }
     sprite.visible = !occluded(pos.x, pos.y, pos.z);
   }
 }
 
-function solve(rx, ry, rz, ux, uy, uz) { // time to intercept a target moving at relative velocity u from relative position r, jumping at speed S
-  const a = ux * ux + uy * uy + uz * uz - S * S, b = 2 * (rx * ux + ry * uy + rz * uz), c = rx * rx + ry * ry + rz * rz;
-  return (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-}
 function segMinR(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz;
   const k = Math.max(0, Math.min(1, -(ax * dx + ay * dy + az * dz) / L2));
   return Math.hypot(ax + dx * k, ay + dy * k, az + dz * k);
 }
-function reachOf(i, tr) {
+function reachOf(i, tr, far) { // far: however far away it is
   posAt(i, tr, tmp); velAt(i, tmp, tmpV);
-  const rx = tmp[0] - PP.x, ry = tmp[1] - PP.y, rz = tmp[2] - PP.z;
-  if (rx * rx + ry * ry + rz * rz > (REACH + 0.0026 * TMAX) ** 2) return null;
-  const t = solve(rx, ry, rz, tmpV[0] - PV.x, tmpV[1] - PV.y, tmpV[2] - PV.z);
-  if (!(t > 0 && t <= TMAX)) return null;
-  const ix = tmp[0] + tmpV[0] * t, iy = tmp[1] + tmpV[1] * t, iz = tmp[2] + tmpV[2] * t;
-  if (segMinR(PP.x, PP.y, PP.z, ix, iy, iz) < ATMOSPHERE_R) return null;
-  return {i, t, ix, iy, iz, px: tmp[0], py: tmp[1], pz: tmp[2]};
+  const rx = tmp[0] - PP.x, ry = tmp[1] - PP.y, rz = tmp[2] - PP.z, d = Math.hypot(rx, ry, rz);
+  if (!(far || d <= REACH) || segMinR(PP.x, PP.y, PP.z, tmp[0], tmp[1], tmp[2]) < ATMOSPHERE_R) return null;
+  return {i, d, dv: hopCost(rx * R, ry * R, rz * R, (tmpV[0] - PV.x) * R, (tmpV[1] - PV.y) * R, (tmpV[2] - PV.z) * R)};
 }
 function updateReach(tr) {
   ST.set(BASE); cands = [];
   if (phase === 'play' && plat >= 0 && !flight) {
     for (let i = 0; i < N; i++) {
       if (BASE[i] || i === plat) continue;
-      const c = reachOf(i, tr); if (!c) continue;
-      c.d = Math.hypot(c.px - PP.x, c.py - PP.y, c.pz - PP.z); cands.push(c); // nearest first, for Jump closest
+      const c = reachOf(i, tr); if (!c || c.dv > fuel) continue;
+      cands.push(c); // nearest first, for Jump closest
+    }
+    // Never strand anyone: with a full tank and nothing in reach, the cheapest satellite beyond it will do, for the whole tank.
+    if (!cands.length && fuel >= TANK) {
+      let best = null;
+      for (let i = 0; i < N; i++) if (!BASE[i] && i !== plat) { const c = reachOf(i, tr, true); if (c && (!best || c.dv < best.dv)) best = c; }
+      if (best) cands.push(Object.assign(best, {dv: Math.min(best.dv, TANK), far: true}));
     }
     cands.sort((a, b) => a.d - b.d);
     for (const c of cands) ST[c.i] = 1;
@@ -468,28 +533,123 @@ function jumpTo(i) {
   const tr = tRel(simNow());
   PP.fromArray(posAt(plat, tr, tmp));
   PV.fromArray(velAt(plat, tmp, tmpV));
-  const c = reachOf(i, tr);
+  const far = cands.some(c => c.i === i && c.far), c = reachOf(i, tr, far);
   if (!c) { toast('Too far. Only green ones are in reach.'); return; }
-  const ts = simNow() / 1000, D = Math.hypot(c.px - PP.x, c.py - PP.y, c.pz - PP.z);
-  flight = {from: plat, to: i, t0: ts, t1: ts + 2.5 + D / REACH, D: D * R * 1000, k: 0}; // D: metres, at take-off
-  presence.publish();
+  if (far) c.dv = Math.min(c.dv, TANK);
+  if (c.dv > fuel) { toast(c.dv > TANK ? `Crossing too fast: matching it takes ${c.dv.toFixed(1)} km/s, a full tank gives ${TANK}.` : `Not enough fuel: it takes ${Math.ceil(100 * c.dv / TANK)}%, you have ${Math.floor(100 * fuel / TANK)}%.`, 2600); return; }
+  const start = simNow() + LEAD * 1000, a = stateOf(plat, start), b = stateOf(i, start); if (!a || !b) return;
+  // Your attitude at the push: upright on this deck, facing the way you stand.
+  const U = new THREE.Vector3(...a.p).normalize(), F = fwdS.clone().addScaledVector(U, -fwdS.dot(U)).normalize().negate();
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(U, F), U, F)).multiply(new THREE.Quaternion().setFromAxisAngle(Y, renderEVA.face()));
+  const sim = simulateHop(a, b, q.toArray(), fuel);
+  if (!sim || !sim.landed) { toast('No safe way there: gravity would pull you into the atmosphere. Try another.', 2600); return; }
+  const t0 = realNow() / 1000;
+  flight = {from: plat, to: i, t0, t1: t0 + LEAD + sim.wall.at(-1), sim, i: 0, ahead: 0, rate: 1, fuel};
+  const line = trail.geometry.getAttribute('position'); // the whole path, known before you leave
+  for (let j = 0; j < 32; j++) line.setXYZ(j, ...sim.p[Math.round(j / 31 * (sim.n - 1))].map(x => x / R));
+  line.needsUpdate = true;
+  presence.publish(); $('#toast').classList.remove('on');
+  $('#tripFrom').textContent = sats[plat].name; $('#tripTo').textContent = sats[i].name; $('#trip').hidden = false; document.body.classList.add('flying');
+  for (const u of $('#track').querySelectorAll('u')) u.remove();
+  sim.phase.forEach((p, k) => { if (k && p !== sim.phase[k - 1]) { const u = document.createElement('u'); u.style.left = 100 * along(sim, sim.wall[k]) + '%'; $('#track').append(u); } }); // a mark where each part of the trip begins
+  hop = {km: c.d * R, s: sim.t.at(-1), shown: sim.wall.at(-1), rel: Math.hypot(...b.v.map((x, j) => x - a.v[j])), g: sim.peak / 9.80665, dv: sim.dv.at(-1), low: sim.low - R}; showFact(hopFact(hop));
   plat = -1; updateReach(tr);
 }
-const fa = [0, 0, 0], fb = [0, 0, 0];
-function flightAt(k, tr, out) { // sets out to where the jump is at progress k and time tr, and fa and fb to its ends
-  posAt(flight.from, tr, fa); posAt(flight.to, tr, fb);
-  const s = ease(Math.max(0, (k - 0.12) / 0.88), flight.D) / flight.D; // the first 12% is the crouch and push
-  out.set(fa[0] + (fb[0] - fa[0]) * s, fa[1] + (fb[1] - fa[1]) * s, fa[2] + (fb[2] - fa[2]) * s);
+const along = (S, w) => 0.8 * (LEAD + w) / (LEAD + S.wall.at(-1)); // how far along the bar: the crossing fills four fifths of it
+const FLYING = ['Pushing off', 'Speeding up', 'Coasting', 'Turning round', 'Braking', 'Pulling alongside']; // the phases of flight.js
+function stateOf(i, ms) { // satellite i from its elements, in full precision: {p: km, v: km/s}, scene axes
+  const s = SAT.sgp4(sats[i].rec, (jdOf(ms) - sats[i].rec.jdsatepoch) * 1440), f = o => [o.x, o.z, -o.y];
+  return s && s.position && isFinite(s.position.x) ? {p: f(s.position), v: f(s.velocity)} : null;
 }
+const now3 = {a: [0, 0, 0], b: [0, 0, 0], p: [0, 0, 0], push: [0, 0, 0]}, body3 = {q: [0, 0, 0, 1], j: Array(12).fill(0), c: [0, 0, 0], r: [0, 0, 0], look: [0, 0], jet: [0, 0, 0], tilt: [0, 0, 0, 1], trim: [0, 0, 0]};
+function playFlight() { // sets flight.ahead, now3 and body3 to this moment of the simulated hop; true once it is over
+  const S = flight.sim, w = realNow() / 1000 - flight.t0 - LEAD;
+  while (flight.i < S.n - 2 && S.wall[flight.i + 1] < w) flight.i++;
+  const i = flight.i, gap = S.wall[i + 1] - S.wall[i], f = Math.max(0, Math.min(1, (w - S.wall[i]) / gap)), mix = (x, y) => x + (y - x) * f;
+  for (const k in now3) for (let n = 0; n < now3[k].length; n++) now3[k][n] = mix(S[k][i][n], S[k][i + 1][n]);
+  steer(S, w); const B = S.body.to(Math.max(0, w)), at = Math.max(0, Math.min(B.n - 1.001, (w + LEAD) * B.rate)), k = Math.floor(at); // the body, worked out up to now
+  for (const key in body3) for (let n = 0; n < body3[key].length; n++) body3[key][n] = B[key][k][n] + (B[key][k + 1][n] - B[key][k][n]) * (at - k);
+  body3.noz = B.noz[k];
+  const A = flight.near = w >= S.wall.at(-1) ? B.at : null; // the last metres: flown as they are shown
+  if (A) { now3.b = body3.r.map(x => -x); now3.p = A.b.p.map((x, n) => x + body3.r[n] / 1000); now3.push = [0, 0, 0]; }
+  flight.w = w; flight.rate = w > S.wall.at(-1) ? 1 : (S.t[i + 1] - S.t[i]) / gap; flight.ahead = w > 0 ? mix(S.t[i], S.t[i + 1]) - Math.min(w, S.wall.at(-1)) : 0;
+  fuel = Math.max(0, flight.fuel - mix(S.dv[i], S.dv[i + 1]) - (A ? A.gas * GAS / 1000 : 0)); PP.fromArray(now3.p).divideScalar(R);
+  return w >= S.over;
+}
+// ---------- steering ----------
+// The last 20 m are yours if you touch the controls, by hand or key; otherwise the autopilot flies them (flight.js).
+const held = new Set(), stick = {x: 0, y: 0}, KEYS = {ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyW: 'go', KeyS: 'brake', Space: 'brake'};
+const canSteer = () => !!flight && mode === 'ride' && flight.w > 0 && flight.sim.phase[flight.i] > 1 && !flight.near?.held;
+function steer(S, w) { // hands the controls to the flyer, and tells you when it takes over
+  const p = S.body.pilot, on = canSteer();
+  p.x = on ? Math.max(-1, Math.min(1, stick.x + held.has('right') - held.has('left'))) : 0; p.y = on ? Math.max(-1, Math.min(1, stick.y + held.has('up') - held.has('down'))) : 0;
+  p.go = on && held.has('go'); p.brake = on && held.has('brake'); p.sun = sunV.toArray(); p.gas = (flight.fuel - S.dv.at(-1)) / GAS * 1000;
+  p.right = mode === 'ride' ? new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).toArray() : null;
+  if (p.x || p.y || p.go || p.brake) { p.hand = true; try { localStorage.setItem('jumper.steered', '1'); } catch (e) {} }
+  if (p.why) { toast({far: 'You were drifting off. The autopilot is bringing you back.', dry: 'Out of fuel. The autopilot brings you in on its reserve.', stuck: 'The satellite is in your way. The autopilot is taking you round it.', idle: 'The autopilot has the controls again.'}[p.why], 2600); p.why = ''; }
+  const A = S.body.at; if (A && flight.held && !A.held && !S.over) toast('Too fast to hold on. Come in below about 2 m/s.', 2400); flight.held = !!A?.held;
+  if (on && !flight.told) { flight.told = true; let known = false; try { known = !!localStorage.getItem('jumper.steered'); } catch (e) {} if (!known) toast(`Fly the last ${GATE} m yourself: steer, then brake to catch the rail. Or leave it to the autopilot.`, 4500); }
+}
+function letGo() { held.clear(); stick.x = stick.y = 0; showStick(); }
+function showStick() {
+  const x = stick.x + held.has('right') - held.has('left'), y = stick.y + held.has('up') - held.has('down'), [u, r, d, l] = $('#stick').querySelectorAll('span');
+  u.className = y > .3 ? 'on' : ''; d.className = y < -.3 ? 'on' : ''; r.className = x > .3 ? 'on' : ''; l.className = x < -.3 ? 'on' : '';
+  $('#stick i').style.transform = `translate(${stick.x * 34}px,${-stick.y * 34}px)`; $('#goBtn').classList.toggle('on', held.has('go')); $('#brakeBtn').classList.toggle('on', held.has('brake'));
+}
+addEventListener('keydown', e => {
+  const k = KEYS[e.code]; if (!k || !canSteer() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+  e.preventDefault(); held.add(k); showStick();
+});
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && held.delete(k)) { e.preventDefault(); showStick(); } });
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', () => { letGo(); if (document.hidden && flight) flight.sim.body.pilot.hand = false; }); // nobody at the controls
+for (const [id, k] of [['#goBtn', 'go'], ['#brakeBtn', 'brake']]) {
+  const el = $(id), up = () => { held.delete(k); showStick(); };
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); held.add(k); showStick(); });
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
+}
+{
+  const el = $('#stick'), move = e => { const b = el.getBoundingClientRect(), x = (e.clientX - b.left - b.width / 2) / 50, y = (b.top + b.height / 2 - e.clientY) / 50, l = Math.hypot(x, y), k = l < .25 ? 0 : 1 / Math.max(1, l); stick.x = x * k; stick.y = y * k; showStick(); }, up = () => { stick.x = stick.y = 0; showStick(); };
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); move(e); }); el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) move(e); });
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
+}
+$('#autoBtn').onclick = () => { if (flight) flight.sim.body.pilot.hand = false; };
+// Two marks on the view: a dashed ring on the rail to catch, and where you will pass it if you do nothing. {v: m/s, gap: m, miss: m, fast: whether you can still stop in time}
+const drift = {v: 0, gap: 0, miss: 0, away: false, fast: false}, aimT = new THREE.Vector3(), aimV = new THREE.Vector3();
+function showAim() {
+  const A = flight?.near, on = !!A && !A.held && mode === 'ride'; $('#steer').hidden = !canSteer(); $('#aimT').hidden = $('#aimV').hidden = true;
+  if (!on) return;
+  const d = A.goal.map((x, n) => x - A.r[n]), v = Math.hypot(...A.u), t = d.reduce((s, x, n) => s + x * A.u[n], 0) / Math.max(1e-6, v * v), miss = A.u.map((x, n) => x * t - d[n]);
+  Object.assign(drift, {v, gap: Math.hypot(...d), miss: Math.hypot(...miss), away: t < 0, fast: flight.sim.body.pilot.hand && v > Math.sqrt(2 * NUDGE * Math.max(0, Math.hypot(...d) - 1) + 3.4)});
+  aimT.fromArray(A.rail.map((x, n) => x - A.r[n])).applyQuaternion(fQi).add(jumpV.at); aimV.fromArray(miss).applyQuaternion(fQi).add(aimT);
+  const cam = renderEVA.cam, put = (el, p) => { const z = p.project(cam).z; el.hidden = !(z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1); el.style.transform = `translate(${((p.x + 1) / 2 * VW).toFixed(1)}px,${((1 - p.y) / 2 * VH).toFixed(1)}px)`; };
+  if (drift.gap < 1) return;
+  put($('#aimT'), aimT); if (v > .1 && t > 0) { put($('#aimV'), aimV); $('#aimV').classList.toggle('ok', drift.miss < .4 && !drift.fast); }
+}
+function driftText() {
+  if (!flight.sim.body.pilot.hand) return 'Autopilot · drifting in';
+  return drift.away ? 'Drifting away' : drift.fast ? 'Too fast: brake' : drift.miss > .4 && drift.gap > 1 ? 'Off line: steer the dot into the ring' : drift.v < .15 ? 'Holding still' : 'On line';
+}
+function endTrip() { flight = null; letGo(); $('#trip').hidden = true; document.body.classList.remove('flying'); }
 function land() {
-  plat = flight.to; flight = null; jumps++; presence.publish(); trail.visible = false;
-  $('#jumps').textContent = jumps;
+  const S = flight.sim, took = S.t.at(-1), hand = S.body.pilot.hand && S.body.at.speed; skew += (took - flight.sim.wall.at(-1)) * 1000;
+  plat = flight.to; endTrip(); jumps++; presence.publish(); trail.visible = false;
+  $('#jumps').textContent = jumps; $('#jumpsWord').textContent = jumps === 1 ? 'jump' : 'jumps';
   const n = sats[plat].name;
-  toast(sats[plat].cat === CAT_KEYS.indexOf('junk') ? `Landed on space junk: ${n}` : `Landed on ${n}`);
+  toast(sats[plat].cat === CAT_KEYS.indexOf('junk') ? `Caught a piece of space junk: ${n}` : hand ? `Caught ${n} by hand at ${hand.toFixed(1)} m/s` : `Aboard ${n} after ${fmtT(took + S.over - S.wall.at(-1))} in free space`, 2400);
   updateReach(tRel(simNow()));
 }
+// ---------- facts ----------
+// The panel beside the view: what the same moment is like in real life (facts.js), with this satellite's own numbers.
+let hop = null, factAt = 0, factN = 0;
+function showFact([title, text]) { factAt = performance.now(); $('#factT').textContent = title; $('#factP').textContent = text; }
+function nextFact() {
+  if (plat >= 0) { const list = rideFacts(sats[plat].name, (PP.length() - 1) * R, PV.length() * R, 2 * Math.PI / W[plat], hop); showFact(list[factN++ % list.length]); }
+}
+$('#factNext').onclick = nextFact;
+
 // ---------- flow ----------
-function show(card) { $('#screen').hidden = !card; $('#hud').hidden = $('#bottom').hidden = !!card; }
+function show(card) { $('#screen').hidden = !card; $('#hud').hidden = $('#bottom').hidden = $('#facts').hidden = !!card; }
 function renderPicks() {
   $('#picks').innerHTML = Object.entries(ORBITS).map(([key, o]) => {
     return `<button class="pick" data-orbit="${key}" aria-pressed="${key === orbitKey}"><b>${o.name}</b><span>${o.alt}</span><span>${o.reach.toLocaleString()} km jumps</span></button>`;
@@ -539,16 +699,16 @@ $('#where').addEventListener('change', () => {
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { $('#whereMsg').textContent = 'Latitude runs from -90 to 90 and longitude from -180 to 180.'; return; }
   setLoc(lat, lon);
 });
-// In a sparse orbit only the largest group of satellites within reach of each other can be played: start and
+// In a sparse orbit only the largest group of satellites that one tank links up can be played: start and
 // destination are both taken from it.
 function linkedGroup(orbit, tr) {
   if (!orbit.linked) return null;
-  const ids = [], ps = [], r2 = (orbit.reach / R) ** 2;
-  for (let i = 0; i < N; i++) if (!BASE[i] && orbit.start(sats[i])) { ids.push(i); ps.push(posAt(i, tr, [0, 0, 0])); }
+  const ids = [], ps = [], vs = [], reach = orbit.reach / R, hop = (a, b, u, v) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < reach && hopCost(...[a[0] - b[0], a[1] - b[1], a[2] - b[2], u[0] - v[0], u[1] - v[1], u[2] - v[2]].map(x => x * R)) < 0.97 * TANK; // a margin, as they drift
+  for (let i = 0; i < N; i++) if (!BASE[i] && orbit.start(sats[i])) { ids.push(i); ps.push(posAt(i, tr, [0, 0, 0])); vs.push(velAt(i, ps.at(-1), [0, 0, 0])); }
   const seen = new Uint8Array(ids.length); let big = [];
   for (let s = 0; s < ids.length; s++) if (!seen[s]) {
     const q = [s]; seen[s] = 1;
-    for (let h = 0; h < q.length; h++) { const a = ps[q[h]]; for (let j = 0; j < ids.length; j++) if (!seen[j] && (ps[j][0] - a[0]) ** 2 + (ps[j][1] - a[1]) ** 2 + (ps[j][2] - a[2]) ** 2 < r2) { seen[j] = 1; q.push(j); } }
+    for (let h = 0; h < q.length; h++) for (let j = 0; j < ids.length; j++) if (!seen[j] && hop(ps[j], ps[q[h]], vs[j], vs[q[h]])) { seen[j] = 1; q.push(j); }
     if (q.length > big.length) big = q;
   }
   return new Set(big.map(s => ids[s]));
@@ -577,17 +737,17 @@ function showDest() {
 
 function start() {
   if (!$('#callsign').reportValidity() || !loc) return;
-  const orbit = ORBITS[orbitKey]; REACH = orbit.reach / R; S = REACH / TMAX;
+  const orbit = ORBITS[orbitKey]; REACH = orbit.reach / R;
   BASE.fill(0); needFull = true; propagateStep(0);
   const ms = simNow(), tr = tRel(ms);
   plat = nearestSat(orbit, linkedGroup(orbit, tr), ms)[0]; if (plat < 0) return;
   sats.forEach((s, i) => { if (s.cat === CAT_KEYS.indexOf('stations') && i !== plat) BASE[i] = 4; }); // a station is many objects in one spot
-  phase = 'play'; flight = null; jumps = 0; tStart = performance.now();
+  phase = 'play'; flight = null; hop = null; jumps = 0; fuel = TANK; tStart = performance.now();
   $('#jumps').textContent = '0';
   player.visible = true;
   posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
   fwdS.copy(PV).normalize(); upS.copy(PP).normalize();
-  updateReach(tr); setMode(pref, true); show(null); presence.join();
+  updateReach(tr); setMode(pref, true); show(null); presence.join(); factN = 0; nextFact();
   toast(`You're on ${sats[plat].name}, the satellite nearest you. Tap a green satellite to jump.`, 3200);
 }
 function setup(open) {
@@ -604,7 +764,7 @@ function setup(open) {
 $('#launch').onclick = () => setup(true);
 $('#back').onclick = () => setup(false);
 $('#go').addEventListener('click', start);
-function leaveGame() { setup(false); presence.leave(); flight = null; phase = 'menu'; player.visible = false; trail.visible = false; plat = -1; BASE.fill(0); needFull = true; updateReach(0); renderPicks(); setMode('map', true, true); show('start'); }
+function leaveGame() { setup(false); presence.leave(); endTrip(); skew = 0; phase = 'menu'; player.visible = false; trail.visible = false; plat = -1; BASE.fill(0); needFull = true; updateReach(0); renderPicks(); setMode('map', true, true); show('start'); }
 $('#quit').addEventListener('click', () => { if (phase === 'play') leaveGame(); });
 $('#jump').onclick = () => { if (cands.length) jumpTo(cands[0].i); };
 // Helmet lights: for the night side of the orbit, about a third of every low orbit.
@@ -613,10 +773,10 @@ $('#lamp').onclick = () => setLamp(!evaLight.lamp);
 addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && phase === 'play' && !e.target.closest('input,textarea')) setLamp(!evaLight.lamp); });
 
 // ---------- views ----------
-let rideYaw = 0, ridePitch = 0.25, rideDist = 0.045; // rideDist only sets how far the EVA camera stands back
+let rideYaw = 0, ridePitch = 0.25, pitchNow = 0.25, distNow = 0.045, spin = 0, dragAt = 0, rideDist = 0.045; // rideDist only sets how far the EVA camera stands back
 const fwdS = new THREE.Vector3(1, 0, 0), upS = new THREE.Vector3(0, 1, 0);
 function setMode(m, quiet, menu) {
-  mode = m; layout();
+  mode = m; camera.fov = 50; layout(); if (post) post.cut();
   if (!menu) { pref = m; try { localStorage.setItem('jumper.mode', m); } catch (e) {} }
   $('#viewBtn').textContent = m === 'ride' ? 'Map view' : 'Ride view';
   $('#lamp').hidden = m !== 'ride'; // the lamps only light the ride view's astronaut and deck
@@ -635,20 +795,20 @@ addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') { if (pha
 // ---------- input ----------
 const ptrs = new Map(); let down = null, pinch0 = 0;
 canvas.addEventListener('pointerdown', e => {
-  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY}); spin = 0; dragAt = e.timeStamp;
   down = ptrs.size === 1 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null;
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   if (mode === 'ride' && phase !== 'menu') {
-    if (ptrs.size === 1) { rideYaw -= (e.clientX - p.x) * 0.006; ridePitch = Math.max(-1.2, Math.min(1.45, ridePitch + (e.clientY - p.y) * 0.005)); }
+    if (ptrs.size === 1) { const d = -(e.clientX - p.x) * 0.006, s = Math.max(1, e.timeStamp - dragAt) / 1000; dragAt = e.timeStamp; spin += (d / s - spin) * Math.min(1, s * 30); rideYaw += d; ridePitch = Math.max(-1.2, Math.min(1.45, ridePitch + (e.clientY - p.y) * 0.005)); }
     else if (ptrs.size === 2) { p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) rideDist = Math.max(0.008, Math.min(0.4, rideDist * pinch0 / d)); pinch0 = d; return; }
   }
   p.x = e.clientX; p.y = e.clientY;
 });
 const endPtr = e => {
-  ptrs.delete(e.pointerId);
+  ptrs.delete(e.pointerId); if (calm.matches || e.timeStamp - dragAt > 60) spin = 0;
   if (!down || e.type !== 'pointerup') { down = null; return; }
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
   if (moved < 8 && dt < 600) tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 16 : 30);
@@ -704,9 +864,10 @@ function lookToward(x, y, z) { // turn the view so this point of the sky shows b
 function guide(key, name, x, y, z, dy, dx) { // a sky label that, out of view, becomes an arrow at the screen edge; click it to turn there
   let el = labs.get(key);
   if (!el) { el = document.createElement('div'); el.className = 'lab sky edge'; el.innerHTML = '<i>➜</i><span></span>'; el.title = 'Turn toward it'; el.onclick = () => lookToward(...el.at); $('#labels').append(el); labs.set(key, el); }
-  el.at = [x, y, z]; const t = occluded(x, y, z) ? name + ' · behind Earth' : name;
+  el.at = [x, y, z]; const t = occluded(x, y, z) ? name + ' · behind Earth' : name; el.dataset.w = 40 + 7 * t.length; // about its width, without a layout
   if (el.lastChild.textContent !== t) el.lastChild.textContent = t;
-  if (place(el, x, y, z, dy, dx, true)) el.firstChild.style.display = 'none'; else pin(el, x, y, z);
+  if (place(el, x, y, z, dy, dx, true)) el.firstChild.style.display = 'none'; else if (flight && key !== 'to') el.style.display = 'none'; else pin(el, x, y, z); // in flight only the way there matters
+  if (flight && key !== 'to' && t !== name) el.style.display = 'none';
 }
 function pin(el, x, y, z) { // to the screen edge, its arrow (first child) pointing toward x, y, z
   const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15];
@@ -715,12 +876,12 @@ function pin(el, x, y, z) { // to the screen edge, its arrow (first child) point
   const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
   const sx = (0.5 + Math.cos(ang) * k * 0.5) * VW, sy = (0.5 + Math.sin(ang) * k * 0.5) * VH;
   el.firstChild.style.display = ''; el.firstChild.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 120, Math.max(8, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(70, sy - 12)))}px)`;
+  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 8 - el.dataset.w, Math.max(8, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(flight ? (VW > 600 ? 100 : 128) : VW > 600 && sx > VW - 460 ? 126 : 70, sy - 12)))}px)`; // clear of the facts button at the top right
 }
 function place(el, x, y, z, dy, dx, through) { // through: label it even behind the Earth
   const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < VW + 40 && sp[1] > -20 && sp[1] < VH + 20;
   el.style.display = ok ? '' : 'none';
-  if (ok) el.style.transform = `translate(${Math.round(sp[0] + (dx ?? 12))}px,${Math.round(sp[1] + (dy ?? -10))}px)`;
+  if (ok) el.style.transform = `translate(${Math.round(el.dataset.w ? Math.max(8, Math.min(sp[0] + (dx ?? 12), VW - 8 - el.dataset.w)) : sp[0] + (dx ?? 12))}px,${Math.round(Math.max(flight ? (VW > 600 ? 100 : 128) : -99, sp[1] + (dy ?? -10)))}px)`;
   return ok;
 }
 function updateLabels(tr) {
@@ -731,8 +892,12 @@ function updateLabels(tr) {
     const n = mode === 'ride' ? 4 : 1;
     cands.slice(0, n).forEach((c, k) => {
       posAt(c.i, tr, tmp); const key = 'c' + k; shown.add(key);
-      place(lab(key, `${fmtKm(c.d)} km${k === 0 ? ' · closest' : ''}`, k === 0 ? 'go' : 'ok'), tmp[0], tmp[1], tmp[2]);
+      place(lab(key, `${isJunk(sats[c.i]) ? 'junk · ' : ''}${fmtKm(c.d)} km · ${Math.ceil(100 * c.dv / TANK)}% fuel${k === 0 ? ' · closest' : ''}`, k === 0 ? 'go' : 'ok'), tmp[0], tmp[1], tmp[2]);
     });
+  }
+  if (flight && Math.hypot(...now3.b) > 60) { // where you are headed and how far it still is; an arrow at the edge if that is out of view
+    const [x, y, z] = now3.b.map(v => v / (1000 * R)), km = Math.hypot(...now3.b) / 1000; shown.add('to');
+    guide('to', `${sats[flight.to].name} · ${km < 1 ? Math.round(km * 1000) + ' m' : fmtKm(km / R) + ' km'}`, PP.x + x, PP.y + y, PP.z + z, -34, -20); labs.get('to').style.color = 'var(--go)';
   }
   if (mode === 'map' && phase !== 'menu' && player.visible) { shown.add('you'); place(lab('you', 'You', 'you'), PP.x, PP.y, PP.z, -34, -48); }
   // Home, so it is clear that You (the astronaut) starts far from it and the destination is the satellite nearest it.
@@ -759,7 +924,8 @@ function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classLis
 // Labels read the viewport size after writing their styles; reading innerWidth there forces a layout per label, per frame.
 let VW = innerWidth, VH = innerHeight;
 function layout() {
-  VW = innerWidth; VH = innerHeight;
+  VW = innerWidth; VH = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (VW * VH))) * sharp); // at most 5 million pixels: more cost a 4K screen its frame rate and do not show
+  if (satU) satU.uPx.value = 2.4 * renderer.getPixelRatio();
   renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   // 1.25 times the smallest size the models are drawn at in eva.js (0.06 rad), in pixels
   if (satU) satU.uRing.value = mode === 'ride' ? 0.075 * renderer.domElement.height / (2 * Math.tan(camera.fov * DEG / 2)) : 0;
@@ -768,11 +934,11 @@ addEventListener('resize', layout);
 
 // ---------- loop ----------
 let last = performance.now(), hudAt = 0, probeAt = -1e9;
-let nightTold = false;
+let nightTold = false, lens = null;
 // Ride frame at the astronaut: position, right, up, forward and its rotation into the scene.
 const fP = new THREE.Vector3(), fR = new THREE.Vector3(), fU = new THREE.Vector3(), fF = new THREE.Vector3(), fB = new THREE.Vector3(), fQ = new THREE.Quaternion(), fM = new THREE.Matrix4();
 const evaLight = {sun: new THREE.Vector3(), color: new THREE.Color(), env: null, lamp: false}, menuCam = new THREE.PerspectiveCamera(), Y = new THREE.Vector3(0, 1, 0);
-const fQi = new THREE.Quaternion(), jumpV = {k: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), qb: new THREE.Quaternion()}, deckQ = new THREE.Quaternion();
+const fQi = new THREE.Quaternion(), calm = matchMedia('(prefers-reduced-motion: reduce)'), jumpV = {air: false, free: false, still: false, joints: null, q: new THREE.Quaternion(), tilt: new THREE.Quaternion(), caught: false, knock: 0, trim: new THREE.Vector3(), push: new THREE.Vector3(), jet: new THREE.Vector3(), c: new THREE.Vector3(), at: new THREE.Vector3(), look: null, noz: null, a: new THREE.Vector3(), b: new THREE.Vector3(), qb: new THREE.Quaternion()}, deckQ = new THREE.Quaternion();
 // Satellites drawn as models in the ride view: models[n] is satellite i in the ride frame, flying along its orbit
 // with its deck away from Earth, and how sunlit it is.
 const models = [], oU = new THREE.Vector3(), oF = new THREE.Vector3(), oX = new THREE.Vector3(), oM = new THREE.Matrix4(), oC = new THREE.Color();
@@ -785,6 +951,7 @@ function model(n, i, tr) {
   const o = models[n] || (models[n] = {p: new THREE.Vector3(), q: new THREE.Quaternion(), lit: 1});
   orient(i, tr, o.q);
   o.p.set(tmp[0] - PP.x, tmp[1] - PP.y, tmp[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
+  o.junk = isJunk(sats[i]); o.id = sats[i].id;
   // ponytail: the EVA scene has only the astronaut's sunlight, so one still sunlit while you are in shadow stays dark
   o.lit = sky.sunlight(oX.fromArray(tmp), sunV, oC).g;
 }
@@ -818,7 +985,10 @@ function menuFrame(jd) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.25); last = now;
+  const dt = Math.min((now - last) / 1000, 0.25), slip = Date.now() - performance.now() - epoch; tick = now; last = now;
+  if (Math.abs(slip) > 50) epoch += slip;
+  if (post && !document.hidden) { const s = pace(dt * 1000); if (s) { sharp = s; layout(); } }
+  const over = flight && playFlight(); // first, as it moves the sky's clock
   const ms = simNow(), jd = jdOf(ms);
   const s = SAT.sunPos(jd).rsun; sunV.set(s.x, s.z, -s.y).normalize();
 
@@ -827,13 +997,10 @@ function frame(now) {
 
   if (ready && phase !== 'menu') {
     if (flight) {
-      const dur = flight.t1 - flight.t0, k = Math.max(0, Math.min(1, (ms / 1000 - flight.t0) / dur)), ta = trail.geometry.getAttribute('position');
-      for (let j = 0; j < 32; j++) { flightAt(k * j / 31, tr - k * (1 - j / 31) * dur, PP); ta.setXYZ(j, PP.x, PP.y, PP.z); } // the path so far
-      ta.needsUpdate = true;
-      flight.k = k; flightAt(k, tr, PP);
-      if (k >= 1) land();
+      if (over) land();
     } else if (plat >= 0) {
       posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
+      fuel = Math.min(TANK, fuel + dt * REFUEL * (isJunk(sats[plat]) ? 0.25 : 1));
     }
     if (phase === 'play') {
       if (!flight && now - reachAt > 100) { reachAt = now; updateReach(tr); }
@@ -842,16 +1009,16 @@ function frame(now) {
   }
 
   if (mode === 'ride' && phase !== 'menu' && ready) {
-    // The view keeps its heading and only tilts with the local vertical as you go round the Earth, so a jump, or a
-    // landing on a satellite flying another way, never swings it; the astronaut turns instead, and each deck is drawn
-    // at its own satellite's heading.
+    // The view keeps its heading and only tilts with the local vertical as you go round the Earth; a jump turns it to
+    // the way you fly (below), and landing on a satellite flying another way leaves it alone: each deck is drawn at its
+    // own satellite's heading.
     upS.lerp(PP.clone().normalize(), 1 - Math.exp(-dt * 6)).normalize();
     fF.copy(fwdS.addScaledVector(upS, -fwdS.dot(upS)).normalize()); fR.crossVectors(fF, upS); fU.copy(upS); fP.copy(PP);
   } else controls.update();
   player.visible = phase !== 'menu' && ready && mode === 'map' && !occluded(PP.x, PP.y, PP.z);
   trail.visible = !!flight && mode === 'map';
   if (ready && phase === 'menu' && !$('#setup').hidden && now - destAt > 1000) showDest();
-  updatePeers(ms, tr);
+  updatePeers(tr);
   const menu = phase === 'menu';
   if (satPts) satPts.visible = !menu; // the title backdrop is scenery, not the game's data
   if (menu || mode === 'ride') {
@@ -859,14 +1026,32 @@ function frame(now) {
     fQ.setFromRotationMatrix(fM.makeBasis(fR, fU, fB.copy(fF).negate())); fQi.copy(fQ).invert();
     evaLight.sun.set(sunV.dot(fR), sunV.dot(fU), -sunV.dot(fF));
     // The jump and the satellites the game marks, for the EVA scene: in its frame, metres from the deck.
-    let jump = null, nO = 0;
+    let jump = null, nO = 0; const hx = Math.atan(Math.tan(25 * DEG) * camera.aspect); // half the view's width
     if (!menu) {
       const tr = tRel(ms);
       if (flight) {
-        jump = jumpV; jump.k = flight.k;
-        jump.a.set(fa[0] - PP.x, fa[1] - PP.y, fa[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
-        jump.b.set(fb[0] - PP.x, fb[1] - PP.y, fb[2] - PP.z).multiplyScalar(R * 1000).applyQuaternion(fQi);
+        jump = jumpV; const S = flight.sim, end = S.wall.at(-1), phase = S.phase[flight.i]; const A = flight.near; jump.air = flight.w > 0 && !A?.held; jump.free = jump.air && phase > 0 && !(A && Math.hypot(...A.r) < 3);
+        jump.a.fromArray(now3.a).applyQuaternion(fQi); jump.b.fromArray(now3.b).applyQuaternion(fQi);
+        // Measured from your centre of mass. In flight that stays 1.05 m up in the frame; on a deck the deck stays put instead.
+        const free = (w, s = 0.8, u = Math.max(0, Math.min(1, w / s))) => u * u * (3 - 2 * u), early = flight.w < end / 2;
+        jump.c.fromArray(body3.c).applyQuaternion(fQi); jump.at.fromArray(A || !jump.air ? body3.r : S.body.r[S.body.left]).applyQuaternion(fQi);
+        if (A || jump.air) jump.at.lerp(oX.set(0, 1.05, 0), A ? free(jump.at.length() - 1.2, 4) : free(flight.w, 1.6));
+        jump.a.add(jump.at); jump.b.add(jump.at); if (!jump.air && early) jump.a.set(0, 0, 0);
         orient(flight.to, tr, jump.qb);
+        jump.q.fromArray(body3.q).normalize().premultiply(fQi); jump.joints = body3.j; jump.look = body3.look; jump.noz = body3.noz; jump.caught = !!A; jump.trim.fromArray(body3.trim); jump.knock = A ? A.bump : 0; if (A) A.bump = 0; jump.tilt.fromArray(body3.tilt).normalize().premultiply(fQi).multiply(fQ); jump.still = calm.matches; jump.rate = flight.rate;
+        jump.push.fromArray(now3.push).applyQuaternion(fQi); jump.jet.fromArray(body3.jet);
+        // The satellite you jump to stays on the side of the view where you tapped it, so you see yourself go that way. The
+        // view only turns to keep it there, or to bring it in from behind you once you leap, until you drag to look around.
+        // Not for those who ask their system for less motion: their view stays steady.
+        if (A && !flight.came) { flight.came = true; flight.free = false; } // the satellite you are to catch comes into view whatever you were looking at
+        if (ptrs.size) flight.free = true;
+        const [x, y, z] = oX.fromArray(now3.b).applyQuaternion(fQi).toArray(), flat = Math.hypot(x, z), off = Math.atan2(-x, -z) - rideYaw, rel = off - 2 * Math.PI * Math.round(off / (2 * Math.PI));
+        flight.side ??= rel < 0 ? -1 : 1; // 1: to the left
+        if (A && !flight.cut) { flight.cut = true; if (calm.matches) { rideYaw += rel - flight.side * Math.max(0.35 * hx, 0.16); ridePitch = pitchNow = 0.4; if (post) post.cut(); } } // a steady view cuts to it instead
+        if (!calm.matches && !flight.free && flight.w > -0.35 && flat > (A ? 2.5 : 8) && flat > 0.25 * Math.abs(y)) {
+          const [near, far] = A ? [Math.max(0.28, 0.14 / hx), Math.max(0.42, 0.18 / hx)] : phase < 2 ? [0.75, 0.95] : [0.55, 0.75], turn = rel - flight.side * hx * Math.max(near, Math.min(far, flight.side * rel / hx)); // how far off the middle, in halves of the view
+          flight.turn = (flight.turn || 0) + (Math.max(-2.6, Math.min(2.6, 3 * turn)) - (flight.turn || 0)) * (1 - Math.exp(-6 * dt)); rideYaw += flight.turn * dt;
+        }
       }
       if ((flight ? flight.from : plat) >= 0) orient(flight ? flight.from : plat, tr, deckQ);
       for (const c of cands) if (nO < 256) model(nO++, c.i, tr);
@@ -879,47 +1064,72 @@ function frame(now) {
     const fg = {lum: 0.3 * lit * sunLum, weight: 0.35};
     // In Earth's shadow with the lamps off: say how to switch them on, once per night, after the start toast has gone.
     if (sunLum > 0.02) nightTold = false;
-    else if (!nightTold && !menu && phase === 'play' && !evaLight.lamp && now - tStart > 3500) { nightTold = true; toast('Night side. Tap Lights (or press L) to switch on your helmet lamps.', 3000); }
-    // During a jump the camera swings out to the side and back, so the astronaut does not hide the satellite ahead.
-    const swing = flight ? Math.sin(Math.PI * flight.k) * Math.min(0.45, 0.75 * Math.atan(Math.tan(25 * DEG) * camera.aspect)) : 0;
+    else if (!nightTold && !menu && !flight && phase === 'play' && !evaLight.lamp && now - tStart > 3500) { nightTold = true; toast('Night side. Tap Lights (or press L) to switch on your helmet lamps.', 3000); }
+    // Tilt to keep the satellite you are going to in view, however high or low it is, but not you out of it: near a deck the camera stays above it.
+    const seen = flight && !flight.free && !calm.matches && flight.w > -0.35 && (!flight.near || Math.hypot(...now3.b) > 2.5) ? Math.min(0.85, -Math.asin((jumpV.b.y - jumpV.at.y) / jumpV.b.distanceTo(jumpV.at))) : null;
+    pitchNow += ((seen === null ? ridePitch : Math.max(jumpV.free ? -1.2 : -0.06, seen - (flight.near ? 0.12 : 0.36), Math.min(seen + 0.36, ridePitch))) - pitchNow) * (flight || Math.abs(pitchNow - ridePitch) > 0.01 && !ptrs.size ? 1 - Math.exp(-(flight?.free ? 12 : 3) * dt) : 1);
     // Other players on the satellite under you (not mid-jump) stand on its deck.
     const deckSat = menu ? -1 : flight ? flight.from : plat;
-    let crew = 0; for (const {p, to} of peers.values()) if (to === deckSat && (p.from === p.to || ms >= p.end)) crew++;
+    let crew = 0; for (const {p, to} of peers.values()) if (to === deckSat && p.from === p.to) crew++;
     renderEVA.setCrew(crew);
-    renderEVA(now/1000,menu,rideYaw+swing,ridePitch,rideDist,jump,evaLight,cam => {
+    renderEVA.setJunk(deckSat >= 0 && isJunk(sats[deckSat]), !!flight && isJunk(sats[flight.to]));
+    if (!ptrs.size) { rideYaw += Math.max(-4, Math.min(4, spin)) * dt; spin *= Math.exp(-4 * dt); } // let go of the view and it glides to a stop
+    distNow *= Math.pow(rideDist / distNow, 1 - Math.exp(-10 * dt));
+    if (post) post.begin();
+    renderEVA(now/1000,menu,rideYaw,pitchNow,distNow,jump,evaLight,cam => {
       // The orbital view is seen from where the astronaut is, looking the same way as the EVA camera in front of it.
       const view = menu ? menuCam.copy(cam) : camera;
       if (menu) { view.near = 1e-4; view.far = 60; view.updateProjectionMatrix(); view.layers.enable(sky.UI); }
-      else view.quaternion.copy(cam.quaternion);
+      else { view.quaternion.copy(cam.quaternion); view.fov = cam.fov; view.updateProjectionMatrix(); if (satU) satU.uRing.value = 0.075 * renderer.domElement.height / (2 * Math.tan(view.fov * DEG / 2)); }
       view.position.copy(fP); view.quaternion.premultiply(fQ); view.updateMatrixWorld();
-      sky.update(view, sunV, jd, dt, fg);
+      if (!menu) fg.lum *= 0.7 - 0.3 * view.getWorldDirection(oX).dot(sunV); // 1 with the Sun behind the camera, 0.4 looking at the shaded side
+      sky.update(view, sunV, jd, dt, fg); lens = view;
       if (now - probeAt > 250) { probeAt = now; evaLight.env = sky.capture(fP, fQ); }
       renderer.render(scene, view);
     }, models.slice(0, nO), menu ? null : deckQ);
+    if (post) post.end(lens, renderEVA.cam, sunV, sky.glare, dt, !calm.matches);
   } else {
-    sky.update(camera, sunV, jd, dt);
-    renderer.render(scene, camera);
+    sky.update(camera, sunV, jd, dt); if (post) post.begin();
+    renderer.render(scene, camera); if (post) post.end(camera, null, sunV, sky.glare, dt, !calm.matches);
   }
-  if (ready) updateLabels(tr);
+  if (ready) updateLabels(tr); showAim();
 
+  if (flight) { const A = flight.near, k = !A ? along(flight.sim, flight.w) : A.held ? 0.95 + 0.05 * Math.min(1, A.late / 1.7) : 0.8 + 0.15 * (1 - Math.min(1, drift.gap / GATE)); $('#track i').style.transform = `scaleX(${k})`; $('#track b').style.left = 100 * k + '%'; }
   if (phase === 'play' && now - hudAt > 100) {
-    hudAt = now;
+    hudAt = now; $('#timer').textContent = fmtT((now - tStart) / 1000);
+    if (now - factAt > 14000 && $('#facts').open) nextFact();
     // Over the ground, from home to the point below you: the angle between them times Earth's radius.
-    $('#tgtDist').innerHTML = `${fmtKm(PP.angleTo(new THREE.Vector3(...home(simNow()))))}<span>km</span>`;
-    $('#timer').textContent = fmtT((now - tStart) / 1000);
+    let big = fmtKm(PP.angleTo(new THREE.Vector3(...home(simNow())))), unit = 'km';
+    if (flight) { const S = flight.sim, i = flight.i, v = flight.near ? flight.near.held ? 0 : drift.v : Math.hypot(...S.b[i].map((x, k) => S.b[i + 1][k] - x)) / Math.max(1e-6, S.t[i + 1] - S.t[i]); [big, unit] = v < 1000 ? [v.toFixed(v < 10 ? 1 : 0), 'm/s'] : [(v / 1000).toFixed(2), 'km/s']; }
+    $('#tgtLbl').textContent = flight ? 'Speed to next' : 'From home'; $('#tgtDist').innerHTML = `${big}<span>${unit}</span>`;
     $('#ride').textContent = flight ? 'Jumping to ' + sats[flight.to].name : sats[plat].name;
-    $('#range').textContent = flight ? 'In transit' : `${cands.length} in reach`;
+    if (flight) $('#tripNow').textContent = `${flight.near ? flight.near.held ? 'Holding on' : driftText() : flight.sim.phase[flight.i] === 1 && flight.sim.swing && flight.w > flight.sim.swing ? 'Matching its orbit' : FLYING[flight.sim.phase[flight.i]]}${flight.rate > 1.5 ? ` · ${Math.round(flight.rate)}× time` : ''}${jumpV.free && Math.hypot(...now3.push) > 0.5 ? ` · ${(Math.hypot(...now3.push) / 9.80665).toFixed(1)} g` : ''}`;
+    const togo = flight?.near ? drift.gap / 1000 : flight ? Math.hypot(...now3.b) / 1000 : 0; $('#autoBtn').hidden = !flight?.near || !flight.sim.body.pilot.hand;
+    $('#range').textContent = flight?.near?.held ? 'Caught it' : flight ? (togo < 1 ? Math.round(togo * 1000) + ' m to go' : fmtKm(togo / R) + ' km to go') : (cands.length || fuel >= TANK ? `${cands.length} in reach` : 'Refuelling…') + (skew ? ` · clock +${Math.round(skew / 60000)} min` : ''); $('#fuel').value = fuel / TANK;
     $('#jump').disabled = !cands.length;
   }
 }
 
-window.jumper = {get cands() { return cands; }, get phase() { return phase; }, get flight() { return !!flight; }, jumpTo, setMode};
+window.jumper = {isJunk: i => isJunk(sats[i]), get cands() { return cands; }, get phase() { return phase; }, get flight() { return !!flight; }, jumpTo, setMode};
 // ---------- start ----------
 layout();
 const initialSun = SAT.sunPos(jdOf(simNow())).rsun;
 camera.position.set(initialSun.x, initialSun.z, -initialSun.y).normalize().applyAxisAngle(camera.up, 0.8); setMode('map', true, true);
-requestAnimationFrame(frame);
-renderPicks();
+// The graphics driver takes seconds to build the shaders the first time. Let it do so beside the page, not in the first
+// frame, where it would freeze everything; the title shows meanwhile and the view fades in.
+(async () => {
+  try {
+    if (post) renderer.setRenderTarget(post.main);
+    const sky3d = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await sky3d;
+    sky.update(camera, sunV, jdOf(simNow()), 0); evaLight.env = sky.capture(camera.position, camera.quaternion);
+    if (post) renderer.setRenderTarget(post.main);
+    const suit = renderEVA.warm(evaLight.env); renderer.setRenderTarget(null); await suit;
+  } catch (e) { console.warn('Shaders were not built ahead', e); }
+  if (post) post.cut();
+  last = performance.now(); requestAnimationFrame(frame);
+  $('#wait').remove();
+})();
+renderPicks(); $('#facts').open = innerWidth > 600;
 loadData().then(() => {
   buildPoints(); setMode('map', true, true);
   $('#countTxt').textContent = N.toLocaleString();

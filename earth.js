@@ -12,7 +12,7 @@ function createSky(renderer, scene, base = '') {
   const blank = v => { const t = new T.DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
   const load = (url, v, setup) => {
     const u = {value: blank(v)};
-    loader.load(base + url, t => { setup?.(t); t.anisotropy = aniso; u.value = t; });
+    loader.load(base + url, async t => { await t.image.decode?.().catch(() => {}); setup?.(t); t.anisotropy = aniso; u.value = t; }); // unpacked beside the page, not when first drawn
     return u;
   };
   const red = t => { t.format = T.RedFormat; };
@@ -72,6 +72,20 @@ function createSky(renderer, scene, base = '') {
       vec3 sunT(float r, float mu) { return exp(-(BR + BO) * column(r, mu, HR) - BME * column(r, mu, HM)); }
       vec2 uvOf(vec3 q) { return vec2(fract(atan(q.z, -q.x) * (0.5 / PI)), 0.5 + asin(clamp(q.y, -1.0, 1.0)) / PI); }
       float cover(float c) { return smoothstep(uCover.x, uCover.y, c); }
+      // Detail finer than the maps' 5-7 km texels: value noise on the globe, in octaves from cells of c0 km down to 20 m,
+      // each faded out before it is smaller than two pixels (px: km per pixel). Invented, not observed; from far away
+      // it is gone and only the maps show.
+      float hash(ivec3 p) { uvec3 v = uvec3(p) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; return float(v.x >> 8u) / 16777216.0; }
+      float noise(vec3 p) {
+        vec3 f = floor(p), w = p - f; ivec3 i = ivec3(f); ivec2 o = ivec2(0, 1); w = w * w * (3.0 - 2.0 * w);
+        return mix(mix(mix(hash(i), hash(i + o.yxx), w.x), mix(hash(i + o.xyx), hash(i + o.yyx), w.x), w.y),
+          mix(mix(hash(i + o.xxy), hash(i + o.yxy), w.x), mix(hash(i + o.xyy), hash(i + o.yyy), w.x), w.y), w.z) * 2.0 - 1.0;
+      }
+      float detail(vec3 q, float c0, float px) {
+        float sum = 0.0, amp = 0.5;
+        for (float c = c0; c > max(0.02, 2.0 * px); c *= 0.42) { sum += amp * smoothstep(2.0, 5.0, c / px) * noise(q * (6371.0 / c)); amp *= 0.72; }
+        return sum;
+      }
       // Aurora over the forecast oval: oxygen's green line glows from about 100 to 150 km, its red line higher and
       // fainter. The layer is cut into altitude slices and the ray's exact length in each is summed, so it brightens
       // toward the limb and shows its red top there. ponytail: no curtains or rays, the forecast grid is 1° (110 km).
@@ -104,6 +118,13 @@ function createSky(renderer, scene, base = '') {
         vec2 uv = uvOf(q), uvB = vec2(fract(uv.x + 0.5), uv.y);
         vec2 dx = dFdx(uv), dy = dFdy(uv), dxB = dFdx(uvB), dyB = dFdy(uvB);
         if (abs(dxB.x) + abs(dyB.x) < abs(dx.x) + abs(dy.x)) { dx = dxB; dy = dyB; } // no seam at 180°
+        // Clouds are a layer 6 km up, so they stand clear of the ground and of the haze below them.
+        float tc = sphere(ro, rd, 1.0 + CLOUD).x;
+        vec3 nc = tc > 0.0 ? normalize(ro + rd * tc) : n, qc = nc * uE2W;
+        vec2 uc = uvOf(qc), ucB = vec2(fract(uc.x + 0.5), uc.y);
+        vec2 cx = dFdx(uc), cy = dFdy(uc), cxB = dFdx(ucB), cyB = dFdy(ucB);
+        if (abs(cxB.x) + abs(cyB.x) < abs(cx.x) + abs(cy.x)) { cx = cxB; cy = cyB; }
+        float px = max(length(dFdx(n)), length(dFdy(n))) * 6371.0, pxc = max(length(dFdx(nc)), length(dFdy(nc))) * 6371.0;
         vec2 ta = sphere(ro, rd, TOP);
         if (ta.y <= 0.0) discard;
         float t0 = max(ta.x, 0.0), t1 = hit ? tg.x : ta.y;
@@ -111,15 +132,20 @@ function createSky(renderer, scene, base = '') {
         // Single scattering along the view ray, sunlight attenuated analytically at each sample.
         // ponytail: no multiple scattering, so deep twilight is a little dark; precomputed LUTs
         // (Bruneton) if that matters.
-        float mu = dot(rd, uSun), dt = (t1 - t0) / 16.0;
-        vec2 od = vec2(0.0); vec3 sR = vec3(0.0), sM = vec3(0.0);
+        // Samples crowd toward the dense air: the ground a ray ends on.
+        // odC, sRC, sMC: the same sums only as far as the cloud layer, so clouds are not dimmed by the air behind them.
+        float mu = dot(rd, uSun), L = t1 - t0; 
+        vec2 od = vec2(0.0), odC = vec2(0.0); vec3 sR = vec3(0.0), sM = vec3(0.0), sRC = vec3(0.0), sMC = vec3(0.0);
         for (int i = 0; i < 16; i++) {
-          vec3 p = ro + rd * (t0 + (float(i) + 0.5) * dt);
+          float u0 = float(i) / 16.0, u1 = u0 + 0.0625;
+          if (hit) { u0 = 1.0 - (1.0 - u0) * (1.0 - u0); u1 = 1.0 - (1.0 - u1) * (1.0 - u1); }
+          float ts = t0 + u0 * L, dt = (u1 - u0) * L, w = clamp((tc - ts) / dt, 0.0, 1.0);
+          vec3 p = ro + rd * (ts + 0.5 * dt);
           float r = length(p), ms = dot(p, uSun) / r;
           vec2 d = exp(-(r - 1.0) / vec2(HR, HM)) * dt;
           od += 0.5 * d;
           vec3 tr = exp(-(BR + BO) * (od.x + column(r, ms, HR)) - BME * (od.y + column(r, ms, HM)));
-          sR += tr * d.x; sM += tr * d.y;
+          sR += tr * d.x; sM += tr * d.y; sRC += w * tr * d.x; sMC += w * tr * d.y; odC += w * d;
           od += 0.5 * d;
         }
         vec3 Tv = exp(-(BR + BO) * od.x - BME * od.y);
@@ -132,12 +158,12 @@ function createSky(renderer, scene, base = '') {
           #define TEX(t, p) textureGrad(t, p, dx, dy)
           vec3 V = -rd, sq = uSun * uE2W;
           float muS = dot(n, uSun);
-          vec3 Ts = sunT(1.0, muS), Tc = sunT(1.0 + CLOUD, muS);
+          vec3 Ts = sunT(1.0, muS);
           vec3 east = normalize(vec3(q.z, 0.0, -q.x) + vec3(0.0, 0.0, 1e-6)), north = cross(q, east);
           vec4 topo = TEX(tTopo, uv);
           vec2 sl = topo.rg * 2.0 - 1.0; sl = sign(sl) * sl * sl * 0.25;   // terrain slope east, north
           vec3 nr = uE2W * normalize(q - RELIEF * (sl.x * east + sl.y * north));
-          vec3 albedo = TEX(tDay, uv).rgb;
+          vec3 albedo = TEX(tDay, uv).rgb * (1.0 + 0.5 * detail(q, 5.0, px));
           vec3 sky = vec3(0.05, 0.09, 0.17) * smoothstep(-0.12, 0.25, muS);  // skylight
           vec3 land = albedo * (Ts * max(dot(nr, uSun), 0.0) + sky);
           // Wind-roughened sea (GGX, Cox-Munk slopes), Fresnel sky reflection and dark water body.
@@ -149,24 +175,36 @@ function createSky(renderer, scene, base = '') {
             + PI * Ts * a2 / (PI * dd * dd) * F * nl / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k))
             + Fv * vec3(0.1, 0.17, 0.32) * smoothstep(-0.12, 0.3, muS);
           vec3 ground = mix(land, sea, topo.b);
-          // Clouds: coverage, cloud-top relief from the map's gradient, shadows cast along the sunlight.
-          vec2 tx = vec2(2.0 / 8192.0, 2.0 / 4096.0);
-          float c0 = TEX(tClouds, uv).r, cov = cover(c0);
-          float ce = TEX(tClouds, uv + vec2(tx.x, 0.0)).r - TEX(tClouds, uv - vec2(tx.x, 0.0)).r;
-          float cn = TEX(tClouds, uv + vec2(0.0, tx.y)).r - TEX(tClouds, uv - vec2(0.0, tx.y)).r;
-          vec3 nc = uE2W * normalize(q - 0.4 * (ce / max(length(q.xz), 0.2) * east + cn * north));
+          // Cloud shadows, cast along the sunlight.
           float shadow = cover(TEX(tClouds, uvOf(normalize(q + sq * (CLOUD / max(muS, 0.08))))).r);
           ground *= 1.0 - 0.8 * shadow * smoothstep(-0.05, 0.05, muS);
-          vec3 cloud = vec3(0.9) * (Tc * max(mix(muS, dot(nc, uSun), 0.6), 0.0) + 1.3 * sky);
           vec3 lights = uNight * LIGHTS * pow(TEX(tNight, uv).r, 2.2) * vec3(1.0, 0.72, 0.42) * smoothstep(0.06, -0.1, muS);
-          col = mix(ground, cloud, cov) + lights * (1.0 - 0.7 * cov);
+          col = ground + lights;
           alpha = 1.0;
         }
+        col = col * Tv + air;
 
+        // Clouds: coverage with finer billows at its edges, cloud-top relief from the map's gradient.
+        // ponytail: a flat layer at one height, not volumes.
+        float hc = dot(nc, uSun); vec3 Tc = sunT(1.0 + CLOUD, hc), skyC = vec3(0.05, 0.09, 0.17) * smoothstep(-0.12, 0.25, hc);
+        if (tc > 0.0) {
+          #define CLD(p) textureGrad(tClouds, p, cx, cy).r
+          float x = (CLD(uc) - uCover.x) / (uCover.y - uCover.x);
+          if (x > 0.0) {
+            vec2 tx = vec2(2.0 / 8192.0, 2.0 / 4096.0);
+            float ce = CLD(uc + vec2(tx.x, 0.0)) - CLD(uc - vec2(tx.x, 0.0)), cn = CLD(uc + vec2(0.0, tx.y)) - CLD(uc - vec2(0.0, tx.y));
+            vec3 ec = normalize(vec3(qc.z, 0.0, -qc.x) + vec3(0.0, 0.0, 1e-6)), nt = uE2W * normalize(qc - 0.4 * (ce / max(length(qc.xz), 0.2) * ec + cn * cross(qc, ec)));
+            float bl = detail(qc, 14.0, pxc), cov = smoothstep(0.0, 1.0, x + 0.55 * bl * smoothstep(0.0, 0.25, x));
+            float lit = max(mix(hc, dot(nt, uSun), 0.6), 0.0) * (1.0 + 0.22 * bl);
+            vec3 TvC = exp(-(BR + BO) * odC.x - BME * odC.y);
+            col = mix(col, vec3(0.9) * (Tc * lit + 1.3 * skyC) * TvC + PI * (BR * sRC * pR + BMS * sMC * pM), cov);
+            alpha = mix(alpha, 1.0, cov);
+          }
+        }
         // Airglow: a thin emitting shell, bright where the ray grazes it above the night side.
         float tp = -dot(ro, rd); vec3 pp = ro + rd * tp; float rp = length(pp), z = (rp - GLOW) / GLOWW;
         float glow = (z > 0.0 ? exp(-z * z) : inversesqrt(1.0 - 2.0 * z)) * (hit ? 0.5 : 1.0) * step(0.0, tp);
-        col = col * Tv + air + uNight * AIRGLOW * vec3(0.35, 1.0, 0.45) * glow * smoothstep(0.05, -0.2, dot(pp, uSun) / rp);
+        col += uNight * AIRGLOW * vec3(0.35, 1.0, 0.45) * glow * smoothstep(0.05, -0.2, dot(pp, uSun) / rp);
         if (uAurora * uNight > 0.0) col += uNight * aurora(ro, rd, hit);
 
         gl_FragColor = vec4(col, alpha);
@@ -391,12 +429,12 @@ function createSky(renderer, scene, base = '') {
     // without it a night-side view next to the Sun would open all the way up and burn the glare into a white disc.
     p.copy(o).addScaledVector(s, 30).project(camera);
     if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) {
-      const g = glare.material.color, w = 6 * (0.2126 * g.r + 0.7152 * g.g + 0.0722 * g.b) / 40; // fades out as Earth hides the Sun
+      const g = sunC, w = 6 * (0.2126 * g.r + 0.7152 * g.g + 0.0722 * g.b) / 40; // fades out as Earth hides the Sun
       sum += w; n += w;
     }
     return n ? Math.sqrt(sum / n) : null;
   }
-  let ev = 1;
+  let ev = 1; const sunC = new T.Color();
   // jd: Julian date (UT). foreground: optional {lum, weight} for objects drawn over the orbital view (the astronaut).
   function update(camera, sun, jd, dt, foreground) {
     U.uSun.value.copy(sun);
@@ -410,14 +448,15 @@ function createSky(renderer, scene, base = '') {
     const md = mv.length(), a = Math.max(1e-4, Math.min(3.1, Math.acos(Math.max(-1, Math.min(1, -mv.dot(sun) / md))))), A = a / D;
     moon.position.copy(mv).multiplyScalar(36 / md); moon.scale.setScalar(36 * 0.2727 / md);
     moonU.uGain.value = 0.12 * Math.pow(10, -0.4 * (0.026 * A + 4e-9 * A ** 4)) / (1 - Math.sin(a / 2) * Math.tan(a / 2) * Math.log(1 / Math.tan(a / 4)));
-    sunlight(camera.position, sun, glare.material.color).multiplyScalar(40);
+    glare.material.color.copy(sunlight(camera.position, sun, sunC).multiplyScalar(40)).multiplyScalar(unexposed.on ? 0.09 / Math.sqrt(ev) : 1); // where the lens spreads the light itself (createPost), less of it is painted on
     glare.position.copy(camera.position).addScaledVector(sun, 30);
     const px = 2 * Math.tan(camera.fov * PI / 360) / ((renderer.domElement.height || 1) * camera.zoom);
     starU.uPixSr.value = px * px;
     camera.updateMatrixWorld();
     let L = meter(camera, sun);
     if (foreground) L = Math.sqrt((L ?? foreground.lum) ** 2 * (1 - foreground.weight) + foreground.lum ** 2 * foreground.weight);
-    if (L !== null) ev *= Math.pow(Math.min(50, Math.max(0.5, 0.26 / L)) / ev, 1 - Math.exp(-Math.min(dt, 0.5) / 0.7));
+    // Like the eye, it gets used to bright light faster than to the dark: in a time-lapse the Sun comes up in an instant.
+    if (L !== null) { const to = Math.min(50, Math.max(0.5, 0.26 / L)); ev *= Math.pow(to / ev, 1 - Math.exp(-Math.min(dt, 0.5) / (to < ev ? 0.15 : 0.7))); }
     renderer.toneMappingExposure = starU.uExp.value = ev;
     U.uNight.value = Math.min(1, ev / 50);
     // EYE: the Moon reflects a tenth of what clouds do, so a camera exposed for the sunlit Earth shows it near black
@@ -440,6 +479,138 @@ function createSky(renderer, scene, base = '') {
     return envRT.texture;
   }
 
-  return {earth: globe, update, capture, sunlight, ephemeris, UI,
+  return {earth: globe, update, capture, sunlight, ephemeris, UI, glare: sunC, // glare: the Sun's light as it reaches the camera
     planetNames: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']};
+}
+
+// ---------- the camera ----------
+// What a real camera adds between the scene and the screen. The scene is drawn into a buffer of linear light, not
+// straight to the 8-bit screen, so bright things keep their brightness and then: smear along their motion while the
+// shutter is open, spill light over their surroundings in the lens (bloom), and make ghosts of the Sun between its
+// elements; last come tone mapping, the darker corners of a lens and grain, which also hides banding in the dark sky.
+// Needs WebGL's EXT_color_buffer_float; without it the page draws the scene to the screen as it is.
+function createPost(renderer) {
+  const T = THREE;
+  const SHUTTER = 1 / 90, LEVELS = 6; // exposure time of a frame, s; bloom reaches 2^LEVELS pixels at a time
+  const target = opt => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false, ...opt});
+  const main = target({samples: 4, depthBuffer: true, depthTexture: new T.DepthTexture(1, 1)});
+  const small = Array.from({length: LEVELS}, () => target());
+  const quad = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)));
+  quad.frustumCulled = false;
+  const stage = new T.Scene().add(quad), flat = new T.Camera(), size = new T.Vector2();
+  const pass = (uniforms, fragmentShader, more) => new T.ShaderMaterial({uniforms, fragmentShader, depthTest: false, depthWrite: false, blending: T.NoBlending,
+    vertexShader: 'varying vec2 uv0; void main(){ uv0 = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', ...more});
+  const run = (material, to) => { quad.material = material; renderer.setRenderTarget(to); renderer.render(stage, flat); };
+
+  // Halve: 13 samples in five overlapping boxes, so small bright things do not flicker as they move. uMax: what the lens
+  // spills light from at most, or a pixel of glinting metal would flood the view.
+  const downU = {t: {value: null}, px: {value: new T.Vector2()}, uMax: {value: 1}};
+  const down = pass(downU, `uniform sampler2D t; uniform vec2 px; uniform float uMax; varying vec2 uv0;
+    vec3 s(float x, float y){ return clamp(textureLod(t, uv0 + vec2(x, y) * px, 0.0).rgb, 0.0, uMax); }
+    void main(){
+      vec3 c = (s(-1., -1.) + s(1., -1.) + s(-1., 1.) + s(1., 1.) + s(0., 0.)) * 0.125;
+      c += (s(0., -2.) + s(-2., 0.) + s(2., 0.) + s(0., 2.)) * 0.0625;
+      c += (s(-2., -2.) + s(2., -2.) + s(-2., 2.) + s(2., 2.)) * 0.03125;
+      gl_FragColor = vec4(c, 1.0); }`);
+  const upU = {t: {value: null}, px: {value: new T.Vector2()}};
+  const up = pass(upU, `uniform sampler2D t; uniform vec2 px; varying vec2 uv0;
+    void main(){ vec3 c = vec3(0.0);
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) c += textureLod(t, uv0 + vec2(x, y) * px, 0.0).rgb * float((2 - abs(x)) * (2 - abs(y)));
+      gl_FragColor = vec4(c / 16.0, 0.6); }`, {blending: T.NormalBlending, transparent: true}); // each level mixes in 0.6 of the wider one
+
+  // uLens, uLens0: the projection now and a frame ago, (x and y scale, x and y offset). uTurn: from the camera now to the
+  // camera a frame ago. uPos: where it is, Earth radii; uStep: how far it came. uNear: near and far plane of the
+  // metre-scale scene in front (far 0: none).
+  const U = {tC: {value: main.texture}, tB: {value: small[0].texture}, tD: {value: main.depthTexture}, uRes: {value: size}, uLens: {value: new T.Vector4()}, uLens0: {value: new T.Vector4()},
+    uCam: {value: new T.Matrix3()}, uTurn: {value: new T.Matrix3()}, uPos: {value: new T.Vector3()}, uStep: {value: new T.Vector3()}, uNear: {value: new T.Vector2()},
+    uShutter: {value: 0}, uFade: {value: 0}, uSeed: {value: 0}, uSun: {value: new T.Vector3()}, uSunC: {value: new T.Color()}};
+  const finish = pass(U, `uniform sampler2D tC, tB, tD; uniform vec2 uRes, uNear; uniform vec4 uLens, uLens0; uniform mat3 uCam, uTurn; uniform vec3 uPos, uStep, uSun, uSunC;
+    uniform float uShutter, uFade, uSeed; varying vec2 uv0; varying float vSun;
+    float away(vec2 p){ float d = textureLod(tD, p, 0.0).r; return uNear.y > 0.0 ? uNear.x * uNear.y / (uNear.y - d * (uNear.y - uNear.x)) : 1e3; } // metres
+    float ghost(vec2 at, float r, float soft){ return smoothstep(r, r * soft, length((uv0 - at) * vec2(uRes.x / uRes.y, 1.0))); }
+    void main(){
+      vec2 ndc = uv0 * 2.0 - 1.0, v = vec2(0.0); float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      vec3 c = textureLod(tC, uv0, 0.0).rgb;
+      if (uShutter > 0.0) { // how far this pixel moved: exact for the ground, which streams past, and for the sky, which only turns
+        float z = away(uv0), far = smoothstep(8.0, 25.0, z); // what is close moves with you, so it stays sharp
+        vec3 ray = vec3((ndc + uLens.zw) / uLens.xy, -1.0);
+        if (z > 79.0) {
+          vec3 rd = normalize(uCam * ray); float b = dot(uPos, rd), h = b * b - dot(uPos, uPos) + 1.0;
+          if (h > 0.0 && b < 0.0) { float t = -b - sqrt(h); ray = normalize(ray) * t + uStep; }
+        }
+        vec3 q = uTurn * ray;
+        if (q.z < 0.0) { v = (ndc - (uLens0.xy * q.xy / -q.z - uLens0.zw)) * 0.5 * uShutter * far; v *= min(1.0, 0.05 / max(length(v), 1e-6)); }
+        if (length(v * uRes) > 0.7) {
+          vec3 sum = c; float n = 1.0;
+          for (int i = 0; i < 12; i++) { vec2 p = uv0 + v * ((float(i) + noise) / 12.0 - 0.5); float w = smoothstep(8.0, 25.0, away(p)); sum += textureLod(tC, p, 0.0).rgb * w; n += w; }
+          c = sum / n;
+        }
+      }
+      c = mix(max(c, 0.0), textureLod(tB, uv0, 0.0).rgb, 0.07);
+      if (vSun > 0.0) { vec2 s = uSun.xy, ax = vec2(0.5) - s; // reflections between the lenses, on the line through the middle
+        c += uSunC * vSun * (vec3(0.3, 0.6, 1.0) * ghost(s + ax * 0.55, 0.03, 0.3) + vec3(0.4, 1.0, 0.7) * ghost(s + ax * 1.4, 0.06, 0.5) * 0.5 + vec3(1.0, 0.6, 0.35) * ghost(s + ax * 1.8, 0.13, 0.4) * 0.3) * 2.5e-4; }
+      vec2 e = ndc * vec2(uRes.x / uRes.y, 1.0) / length(vec2(uRes.x / uRes.y, 1.0)); c *= 1.0 - 0.32 * smoothstep(0.35, 1.0, length(e));
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      float g = fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      gl_FragColor.rgb = (gl_FragColor.rgb + g * (0.006 + 0.02 * sqrt(max(gl_FragColor.g, 0.0)) * (1.0 - gl_FragColor.g))) * uFade;
+    }`, {vertexShader: `uniform sampler2D tD; uniform vec3 uSun; uniform vec2 uRes; varying vec2 uv0; varying float vSun;
+    void main(){ uv0 = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); vSun = 0.0;
+      if (uSun.z > 0.0) for (int i = 0; i < 16; i++) { float a = float(i) * 2.4, r = 0.012 * sqrt(float(i) / 16.0); // how much of the Sun shows past what is in front
+        vSun += step(1.0, textureLod(tD, uSun.xy + r * vec2(cos(a) * uRes.y / uRes.x, sin(a)), 0.0).r) / 16.0; } }`});
+
+  const was = {q: new T.Quaternion(), p: new T.Vector3(), lens: new T.Vector4(), ok: false}, qi = new T.Quaternion(), m4 = new T.Matrix4(), v = new T.Vector3();
+  let fade = 0, w = 0, h = 0;
+  return {
+    main,
+    begin() {
+      renderer.getDrawingBufferSize(size);
+      if (size.x !== w || size.y !== h) { w = size.x; h = size.y; main.setSize(w, h); small.forEach((t, i) => t.setSize(Math.max(1, w >> i + 1), Math.max(1, h >> i + 1))); }
+      renderer.setRenderTarget(main);
+    },
+    // camera: the orbital one, that saw the Earth. front: the one of the metre-scale scene drawn over it, or null.
+    // sun: its direction, light: what of it reaches the camera. blur: whether to smear motion.
+    end(camera, front, sun, light, dt, blur) {
+      const e = camera.projectionMatrix.elements, ex = renderer.toneMappingExposure, clear = renderer.autoClear;
+      U.uLens.value.set(e[0], e[5], e[8], e[9]);
+      qi.copy(was.q).invert().multiply(camera.quaternion); v.copy(camera.position).sub(was.p);
+      const cut = !was.ok || !blur || 2 * Math.acos(Math.min(1, Math.abs(qi.w))) > 0.4 || v.length() > 0.3 * camera.position.length(); // a new shot, not a move
+      U.uShutter.value = cut ? 0 : Math.min(2, SHUTTER / Math.max(dt, 1e-3));
+      U.uCam.value.setFromMatrix4(m4.makeRotationFromQuaternion(camera.quaternion)); U.uTurn.value.setFromMatrix4(m4.makeRotationFromQuaternion(qi));
+      U.uStep.value.copy(v).applyQuaternion(was.q.copy(camera.quaternion).invert()); // in the camera's own axes, as the ray is
+      U.uPos.value.copy(camera.position); U.uLens0.value.copy(was.ok ? was.lens : U.uLens.value);
+      was.q.copy(camera.quaternion); was.p.copy(camera.position); was.lens.copy(U.uLens.value); was.ok = true;
+      U.uNear.value.set(front ? front.near : 0, front ? front.far : 0);
+      v.copy(sun).applyQuaternion(qi.copy(camera.quaternion).invert());
+      U.uSun.value.set((e[0] * v.x / -v.z - e[8]) * 0.5 + 0.5, (e[5] * v.y / -v.z - e[9]) * 0.5 + 0.5, v.z < 0 ? 1 : 0); U.uSunC.value.copy(light);
+      if (Math.abs(U.uSun.value.x - 0.5) > 0.6 || Math.abs(U.uSun.value.y - 0.5) > 0.6) U.uSun.value.z = 0;
+      fade = Math.min(1, fade + dt / 0.5); U.uFade.value = fade * fade * (3 - 2 * fade); U.uSeed.value = Math.random() * 100;
+      downU.uMax.value = 12 / ex;
+      small.forEach((to, i) => { const from = i ? small[i - 1] : main; downU.t.value = from.texture; downU.px.value.set(1 / from.width, 1 / from.height); run(down, to); });
+      renderer.autoClear = false;
+      for (let i = LEVELS - 1; i > 0; i--) { upU.t.value = small[i].texture; upU.px.value.set(1 / small[i].width, 1 / small[i].height); run(up, small[i - 1]); }
+      run(finish, null); renderer.autoClear = clear;
+    },
+    cut() { fade = 0; was.ok = false; } // a new shot fades in from black
+  };
+}
+// Markers, neon and exhaust are meant to look the same by day and night, so undo the exposure the finished picture gets.
+const unexposed = {on: false, uniform: {get value() { return unexposed.on ? 1 / unexposed.renderer.toneMappingExposure : 1; }}};
+function display(material, gain = 1) {
+  material.toneMapped = false;
+  material.onBeforeCompile = s => { s.uniforms.uShown = unexposed.uniform; s.fragmentShader = 'uniform float uShown;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', `gl_FragColor.rgb *= uShown * float(${gain});`); };
+  material.customProgramCacheKey = () => 'shown' + gain;
+  return material;
+}
+// Fewer pixels when frames come too slowly. Pure bookkeeping: feed it frame times, ms; it returns the new scale or null.
+function createPacer() {
+  const times = []; let scale = 1, before = 0, last = 1, done = false;
+  return ms => {
+    if (done || ms > 200 || times.push(ms) < 90) return null;
+    const mid = times.sort((a, b) => a - b)[45]; times.length = 0;
+    if (before && mid > before * 0.92) { done = true; return scale = last; } // that did not help, so the pixels are not what is slow (or the screen is)
+    before = 0; if (mid < 21 || scale < 0.55) return null;
+    before = mid; last = scale; return scale *= 0.8;
+  };
 }

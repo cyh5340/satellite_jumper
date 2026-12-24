@@ -26,6 +26,19 @@ jobs:
         continue-on-error: ${{ github.event_name != 'schedule' }}
         run: python3 scripts/update_data.py data/objects.csv
 
+      # Which satellites no longer match their old orbit (they manoeuvred) or have dropped off the list (most have
+      # re-entered): the live site's data is the previous snapshot, and its data/changes.json the record so far.
+      # Optional: a failure here never stops the deploy.
+      - name: Record which satellites moved or disappeared
+        continue-on-error: true
+        env:
+          SITE: https://satellite-jumper.memegames.workers.dev
+        run: |
+          npm ci --no-audit --no-fund
+          curl -sf "$SITE/data/changes.json" -o data/changes.json || true
+          curl -sf "$SITE/data/objects.csv" -o "$RUNNER_TEMP/old.csv"
+          node scripts/changes.mjs "$RUNNER_TEMP/old.csv" data/objects.csv data/changes.json
+
       # Serves this folder (minus .assetsignore) and runs the multiplayer room in worker.js, per wrangler.jsonc.
       - name: Deploy to Cloudflare Workers
         env:

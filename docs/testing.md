@@ -11,7 +11,8 @@
 This runs `node --test` over `test/`:
 
 - `earth.test.mjs`: the sunlight air column against numerical integration, and Moon and planet positions against JPL Horizons.
-- `orbits.test.mjs`: geostationary reach and starts, jump easing, jumps never cutting through a deck, title-screen framing, and Moon arrow turning on wide and narrow screens.
+- `orbits.test.mjs`: geostationary reach and starts, never being stranded, title-screen framing, lowering the resolution only where it helps, and Moon arrow turning on wide and narrow screens.
+- `flight.test.mjs`: flies 18 hops between real satellites and checks the fuel, that you turn to, leap at and set off for the satellite you chose, wherever it is, that it gives way to your push by its share of the momentum, that the autopilot catches the rail with both hands and leaves you standing in the middle, that the engine's exhaust goes past both satellites and it is off 40 m out, that somebody steering by hand can catch it, drifts on when they let go, and is thrown off when they ram it, that the autopilot fetches you from anywhere, SGP4 agreement, energy, clearance, that limbs recoil and conserve angular momentum, that the exhaust points away from the push, that you fly head first except to brake, and that no two hops turn alike; plus one hop too long for the usual crossing time.
 - `presence.test.mjs`: starts `server.mjs` and checks shared rides, jumps, invalid callsigns and departures.
 
 ## Mobile smoothness: `scripts/mobile_perf.mjs`

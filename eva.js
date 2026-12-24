@@ -93,7 +93,7 @@ function createEVA(renderer) {
   }
 
   const pilot=group(scene), torso=group(pilot,0,.91,0);
-  const head=group(torso,0,.775,0), arms=[], legs=[], knees=[];
+  const head=group(torso,0,.775,0), arms=[], elbows=[], legs=[], knees=[];
   // Hard upper torso, portable life support and bearing rings.
   box(torso,carbon,0,.31,-.222,.51,.72,.25,.06);
   box(torso,white,0,.325,-.274,.48,.7,.24,.052);
@@ -109,6 +109,7 @@ function createEVA(renderer) {
     box(torso,brass,s*.192,.342,.173,.031,.034,.014,.005);
   }
   drum(torso,carbon,-.18,.755,-.29,.008,.23);
+  for(const s of [-1,1]) drum(torso,alloy,s*.13,-.08,-.27,.052,.09,'y',.026); // the jetpack's main nozzles, pointing at the feet
   box(torso,fabric,0,.03,0,.425,.264,.345,.10);
   sleeve(torso,.23,.35,.235,.197,.79);
   box(torso,white,0,.407,0,.485,.34,.374,.115);
@@ -150,7 +151,7 @@ function createEVA(renderer) {
     box(arm,carbon,0,-.035,.119,.085,.067,.012,.005);
     decal(arm,'07',0,-.035,.127,.068,.049,'#fff','#192335');
     drum(arm,rubber,0,-.295,0,.093,.05);
-    const fore=group(arm,0,-.302,0); fore.rotation.x=-.36;
+    const fore=group(arm,0,-.302,0); fore.rotation.x=-.36; elbows.push(fore);
     sleeve(fore,-.125,.232,.088,.075);
     box(fore,white,0,-.123,.076,.125,.14,.048,.022);
     box(fore,carbon,0,-.121,.102,.093,.094,.009,.004);
@@ -182,7 +183,7 @@ function createEVA(renderer) {
     for(let i=0;i<3;i++) box(boot,alloy,0,.052-i*.018,.098+i*.023,.15,.016,.021,.006);
   }
   // Satellite bus, thermal blankets, articulated photovoltaic wings and telemetry.
-  const bus=group(scene);
+  const bus=group(scene), wings=[];
   const foilMap=texture(512,512,(c,w,h)=>{
     c.fillStyle='#aaa'; c.fillRect(0,0,w,h);
     for(let i=0;i<9500;i++){
@@ -222,6 +223,9 @@ function createEVA(renderer) {
     const a=i*PI/12;
     box(bus,i%3?steel:orange,.478*Math.sin(a),.026,.478*Math.cos(a),.063,.007,.038).rotation.y=a;
   }
+  // The grab rail you catch to arrive, all round so that it is there from every side (RAIL in flight.js).
+  mesh(bus,new T.TorusGeometry(RAIL[0],.017,10,72),orange,0,.026+RAIL[1],0).rotation.x=PI/2;
+  for(let i=0;i<8;i++){ const a=(i+.5)*PI/4; drum(bus,steel,RAIL[0]*Math.sin(a),.02+RAIL[1]/2,RAIL[0]*Math.cos(a),.011,RAIL[1]); }
   box(bus,carbon,0,-.38,.858,1.03,.47,.1,.029);
   box(bus,alloy,0,-.37,.912,.952,.402,.024,.01);
   decal(bus,'SJ  /  07',0,-.36,.927,.78,.229,'#d6dee3','#152030');
@@ -243,7 +247,7 @@ function createEVA(renderer) {
     drum(bus,steel,s*1.45,-.285,0,.081,.8,'x');
     for(let i=0;i<6;i++)drum(bus,i===2?brass:carbon,s*(1.18+.064*i),-.285,0,.163,.046,'x');
     const wing=group(bus,s*1.64,-.285,0);
-    wing.rotation.x=.59;
+    wing.name='wing'; wings.push(wing); // turned to the Sun every frame (track)
     for(let i=0;i<4;i++){
       const x=s*(.99+i*2.02);
       box(wing,alloy,x,0,0,1.99,.055,1.85);
@@ -273,9 +277,29 @@ function createEVA(renderer) {
       drum(dish,brass,0,.32,0,.043,.094);
     }
   }
+  // Space junk: a torn, buckled piece of hull with its insulation hanging off, instead of a whole satellite.
+  // ponytail: one wreck for every piece, and far bigger than most real fragments (about 10 cm), so you can stand on it
+  const scrap=group(bus); scrap.name='scrap';
+  const burnt=material(0x8a7f74,1,.5,{bumpMap:foilMap,bumpScale:.05,side:T.DoubleSide}), torn=material(0xf0c27a,1,.3,{bumpMap:foilMap,bumpScale:.05,side:T.DoubleSide}), rust=material(0x7a3d1e,.3,.85,{side:T.DoubleSide});
+  function shard(r,buckle,seed,flat=0){ // a jagged plate r metres across its middle, level out to flat metres so boots have somewhere to stand
+    const rings=new T.RingGeometry(.001,1,72,14), a=rings.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const x=a.getX(i), z=a.getY(i), u=Math.atan2(z,x), q=Math.hypot(x,z);
+      const saw=Math.abs((u*11/(2*PI)+seed+20)%1-.5)*2, rim=r*(.8+.2*Math.sin(u*2+seed)+.16*Math.sin(u*5+seed*3)+.3*(saw-.5)*q**4), d=q*rim;
+      const w=Math.max(0,d-flat)/r, y=buckle*w*(Math.sin(u*3+seed)+.6*Math.sin(u*7+seed*2+d*3)+.35*Math.sin(d*9+u*4));
+      a.setXYZ(i,Math.cos(u)*d,y,Math.sin(u)*d);
+    }
+    rings.computeVertexNormals(); return rings;
+  }
+  mesh(scrap,shard(1.75,.5,1.3,.7),burnt,0,.012,0); mesh(scrap,shard(1.6,.7,4.1,.5),torn,.1,-.09,.05); mesh(scrap,shard(1.1,.8,2.2),rust,-.35,-.3,.2);
+  for(const [x,z,l,ax,az] of [[-.9,.5,1.7,.5,1.1],[.8,-.6,2.1,-.7,-.9],[.5,.9,1.3,1.2,.3]]) { const b=box(scrap,alloy,x,-.3,z,.09,l,.09); b.rotation.set(ax,0,az); }
+  drum(scrap,burnt,-.2,-.5,-.2,.34,.8,'x',.27).rotation.y=.5; // a crushed tank
+  tube(scrap,rubber,.018,[.9,-.05,.4],[1.5,.2,.7],[1.9,-.1,.4],[2.3,.25,.9]); tube(scrap,orange,.014,[-1,-.05,-.4],[-1.5,-.35,-.8],[-1.7,.1,-1.3],[-2.3,-.1,-1.2]);
+  tube(scrap,brass,.012,[.2,-.1,-1.2],[.3,.25,-1.7],[-.1,.1,-2.1],[.2,-.3,-2.4]);
+  const wreck=(b,junk)=>{ for(const c of b.children) if(c.name!=='mate') c.visible=(c.name==='scrap')===junk; };
   // Parts that never move against each other are merged, one mesh per material under each animated joint: about 370
   // meshes become about 60, each drawn twice a frame (shadow and colour), which is what kept phones under 20 fps.
-  const joints=new Set([pilot,torso,head,...arms,...legs,...knees,bus]);
+  const joints=new Set([pilot,torso,head,...arms,...elbows,...legs,...knees,bus,scrap,...wings]);
   for(const j of joints){
     const parts=new Map(), m=new T.Matrix4(), inv=new T.Matrix4();
     j.updateWorldMatrix(true,true); inv.copy(j.matrixWorld).invert();
@@ -299,7 +323,7 @@ function createEVA(renderer) {
   const busB=bus.clone(); busB.visible=false; scene.add(busB); // the satellite being jumped to
   // Other players riding the same satellite, standing round the deck. Cloned before the lamps and decorations go on,
   // so they wear a plain suit and stand still. ponytail: three spots, more riders share them; add spots if crowds form.
-  const mates=[[1.3,.4,2.4],[-1.25,.55,-2.2],[.2,-1.35,.3]].map(([x,z,yaw])=>{ const m=pilot.clone(); m.position.set(x,.026,z); m.rotation.y=yaw; m.visible=false; bus.add(m); return m; });
+  const mates=[[1.3,.4,2.4],[-1.25,.55,-2.2],[.2,-1.35,.3]].map(([x,z,yaw])=>{ const m=pilot.clone(); m.position.set(x,.026,z); m.rotation.y=yaw; m.name='mate'; m.visible=false; bus.add(m); return m; });
   // Other satellites the game points out: a stand-in with a bigger body than this one, so that it still reads as a
   // satellite at the smallest size it is drawn at (body, deck and tilted wings), instanced.
   // ponytail: one shape for every satellite; real ones differ (Starlink is a flat panel with one wing)
@@ -317,7 +341,7 @@ function createEVA(renderer) {
     const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points.flat(),3)), base=new Float32Array(points.length*3), c=new T.Color();
     points.forEach((_,i)=>c.setHex(BULB[i%BULB.length]).toArray(base,i*3));
     g.setAttribute('color',new T.BufferAttribute(base.slice(),3));
-    const pts=new T.Points(g,new T.PointsMaterial({size:.15,map:haloTex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    const pts=new T.Points(g,display(new T.PointsMaterial({size:.15,map:haloTex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),1.6));
     pts.userData={base,blink:kind==='tree'}; pts.frustumCulled=false; pts.visible=false; parent.add(pts); twinkle.push(pts); decos[kind].push(pts);
   }
   // A ring of bulbs round the torso and backpack (which sits behind it, toward -z), at height y.
@@ -333,7 +357,7 @@ function createEVA(renderer) {
   const glow=[attach(torso,new T.PointLight(0xffd9a8,0,1.6,2),0,.35,.4),attach(torso,new T.PointLight(0xffd9a8,0,1.6,2),0,.45,-.6)];
   // Neon: glowing tubes down the outside of each limb, the backpack's edges and round the helmet ring, so the
   // astronaut's outline shows on the night side. Each tube rides the joint it is on, inside a wider faint glow.
-  const neonMat=new T.MeshBasicMaterial({toneMapped:false}), neonGlow=new T.MeshBasicMaterial({toneMapped:false,transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending});
+  const neonMat=display(new T.MeshBasicMaterial(),2), neonGlow=display(new T.MeshBasicMaterial({transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending}));
   const neon=[], UP=new V(0,1,0);
   function strip(p,a,b){
     const A=new V(...a), B=new V(...b);
@@ -344,17 +368,40 @@ function createEVA(renderer) {
     }
   }
   [-1,1].forEach((s,i)=>{
-    strip(arms[i],[s*.13,-.02,0],[s*.12,-.29,0]); strip(arms[i],[s*.09,-.33,0],[s*.08,-.57,.1]); // upper arm, forearm
+    strip(arms[i],[s*.13,-.02,0],[s*.12,-.29,0]); strip(elbows[i],[s*.09,-.03,0],[s*.08,-.286,0]); // upper arm, forearm
     strip(legs[i],[s*.175,-.05,0],[s*.175,-.36,0]); strip(knees[i],[s*.13,-.03,0],[s*.12,-.33,.02]); // thigh, shin
     strip(torso,[s*.265,0,-.3],[s*.265,.66,-.3]); // backpack edges
   });
   for(const [r,m] of [[.009,neonMat],[.024,neonGlow]]){ const ring=new T.Mesh(new T.TorusGeometry(.215,r,10,48),m); ring.rotation.x=PI/2; ring.position.y=.6; ring.visible=false; torso.add(ring); neon.push(ring); }
   const NEON={'neon-blue':0x19e6ff,'neon-pink':0xff2bd6,'neon-green':0x39ff6a}, GLOW_LIGHT=.02; // GLOW_LIGHT: the suit lights' intensity
-  const MAXI=256, icons=[[foil,4.4,3.1,3.6,-1.65,0],[alloy,4.6,.2,3.8,-.1,0],[cells,19.6,.1,3.4,-1.65,.59]].map(([m,w,h,d,y,tilt])=>{
-    const im=new T.InstancedMesh(new T.BoxGeometry(w,h,d).rotateX(tilt).translate(0,y,0),m,MAXI);
+  // Jetpack exhaust: gas spreads fast in vacuum, so each jet is a short faint cone. main: the two nozzles, which swivel; the small
+  // ones round the shoulders each push one way, and fire when that push helps the turn being made (userData: its torque).
+  // You look through more glowing gas at the middle of a jet than at its edge, so it fades out toward its outline.
+  const gas=new T.ShaderMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{uShown:unexposed.uniform},
+    vertexShader:'varying vec3 vC,vN,vP; void main(){ vC=color; vN=normalMatrix*normal; vec4 p=modelViewMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*p; }',
+    fragmentShader:'uniform float uShown; varying vec3 vC,vN,vP; void main(){ float f=abs(dot(normalize(vN),normalize(vP))); gl_FragColor=vec4(vC*vC*uShown*1.6*f*f,1.); }'});
+  function jet(x,y,z,dir,len,push=dir){ // push: the way a pair of splayed jets blows taken together
+    const g=new T.CylinderGeometry(len*.3,.02,len,20,6,true).translate(0,len/2,0), y0=g.attributes.position, c=[];
+    for(let i=0;i<y0.count;i++){ const f=(1-y0.getY(i)/len)**3; c.push(.55*f,.75*f,f); }
+    g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+    const m=new T.Mesh(g,gas), core=new T.Mesh(g,gas); core.scale.set(.35,.6,.35); m.add(core); // hottest down the middle
+    m.quaternion.setFromUnitVectors(UP,new V(...dir)); m.visible=false;
+    m.userData.dir=new V(...push); m.userData.torque=new V(x,y-.14,z).cross(new V(...dir).negate()).normalize(); return attach(torso,m,x,y,z); // about the waist
+  }
+  const jets={main:[],turn:[]};
+  for(const s of [-1,1]){ jets.main.push(jet(s*.13,-.12,-.27,[0,-1,0],1.5)); for(const [x,y,z,dir,push] of [[.2,.62,-.41,[0,0,-1]],[.2,.55,.19,[s*.7,0,.7],[0,0,1]],[.26,.6,-.28,[s,0,0]],[.2,.68,-.3,[0,1,0]],[.2,-.02,-.3,[s*.7,-.7,0],[0,-1,0]]]) jets.turn.push(jet(s*x,y,z,dir,.5,push)); }
+  const flame=attach(torso,new T.PointLight(0x9fc4ff,0,3,2),0,-.75,-.42); // the exhaust lights the legs it streams past
+  const fire=(j,f,t)=>{ j.visible=f>.03; j.scale.setScalar(Math.max(.01,f*(.93+.07*Math.sin(t*71)))); };
+  const MAXI=256, icons=[[foil,4.4,3.1,3.6,-1.65],[alloy,4.6,.2,3.8,-.1],[cells,19.6,.1,3.4,0]].map(([m,w,h,d,y])=>{ // the wings turn about their boom, so theirs is centred
+    const im=new T.InstancedMesh(new T.BoxGeometry(w,h,d).translate(0,y,0),m,MAXI);
     im.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXI*3).fill(1),3);
     im.count=0; im.frustumCulled=false; scene.add(im); return im;
   });
+  // Junk from afar: the same torn shapes, tumbling, as nothing is left to steer it.
+  const bits=[[shard(5.5,2.6,1.3),burnt],[shard(4.2,3.4,4.1).translate(.6,-.7,.4),torn]].map(([g,m])=>{
+    const im=new T.InstancedMesh(g,m,MAXI); im.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXI*3).fill(1),3); im.count=0; im.frustumCulled=false; scene.add(im); return im; });
+  let junkA=false, junkB=false;
+  const spin=(q,id,t)=>q.multiply(tq.setFromAxisAngle(size.set(Math.sin(id),Math.cos(id*1.7),Math.sin(id*2.3)+.3).normalize(),t*(.25+.5*((id*.618)%1))+id));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   // The Sun (irradiance PI, so a white surface facing it has radiance 1, as in the orbital view).
@@ -364,6 +411,8 @@ function createEVA(renderer) {
   Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.1,far:12});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=.004; sun.shadow.bias=-.0002;
+  // The camera that follows you carries a small lamp of its own, brighter in the dark, so you never lose sight of yourself.
+  const follow=attach(scene,new T.DirectionalLight(0xdfe9ff,0),0,1,0);
   // Helmet lamps, one each side of the helmet as on NASA's suit (its LED helmet lights). Off, they are a glow that only
   // shows once the exposure opens up in Earth's shadow; switched on (light.lamp) they light what they point at. In
   // vacuum nothing scatters the light, so there is no visible beam: only the lit patch, with black shadows.
@@ -372,10 +421,9 @@ function createEVA(renderer) {
     const lamp=attach(head,new T.SpotLight(0xfff1dc,LAMP_OFF,9,.6,.5,2),s*.178,.128,.19);
     lamp.target=attach(head,new T.Object3D(),s*.12,-1.8,2); lamps.push(lamp); // about 40° down: a pool around the feet
   }
-  let turn=0, tilt=0, previous=0, landing=0;
-  // face: which way the astronaut faces on the deck (yaw, PI is ahead). The camera stays put, so a jump behind is seen as one.
-  let face=PI, faceA=PI;
-  const wrap=a=>a-2*PI*Math.round(a/(2*PI));
+  let turn=0, tilt=0, previous=0, landing=-9;
+  // face: which way the astronaut faces on the deck (yaw, PI is ahead).
+  let face=PI;
   let orbit=0, elevation=.18, zoom=1, drag=null;
   const screen=document.querySelector('#screen');
   screen.addEventListener('pointerdown',e=>{
@@ -396,20 +444,14 @@ function createEVA(renderer) {
   screen.addEventListener('dblclick',e=>{
     if(e.target===screen){orbit=0;elevation=.18;zoom=1;}
   });
-  // Jumps: turn to the next satellite, crouch and push off toward it, glide head first along the straight line the
-  // game flies, swing the legs under and land feet first on the next deck. Both satellites are drawn where they really
-  // are, so the one left behind falls away and the next one grows out of the distance.
-  const PIV=new V(0,1.05,0), LOC=new V(0,1.024,0), FWD=new V(0,0,-1), Y=new V(0,1,0);
-  const upright=new T.Quaternion(), dive=new T.Quaternion(), m4=new T.Matrix4(), dv=new V(), hx=new V(), fz=new V(), at=new V(), size=new V(), shade=new T.Color();
+  // Jumps: flight.js works out the whole hop, from gravity, thrust, spin and the forces on your limbs. Here it is only
+  // drawn: attitude, joints and both satellites come from it, and the jets show the push and torque it used.
+  const Y=new V(0,1,0);
+  const upright=new T.Quaternion(), m4=new T.Matrix4(), tq=new T.Quaternion(), at=new V(), size=new V(), shade=new T.Color();
   const smooth=(a,b,x)=>{const u=T.MathUtils.clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
-  // Near a deck the astronaut stays level with it rather than cutting through it: when the line to the next satellite
-  // dips below the deck being left, or rises into the next one from below, that satellite is drawn lower by the
-  // difference, fading to where it really is between 8 and 20 m away.
-  const lv=new V(), lu=new V();
-  function level(p,q){ // p: a satellite's position in this frame, metres; q: its heading
-    const h=-p.dot(lu.copy(Y).applyQuaternion(q)); // how far above its deck's plane the astronaut is
-    return h<0?lv.copy(p).addScaledVector(lu,h*(1-smooth(8,20,p.length()))):p;
-  }
+  const body=new T.Quaternion(), pull=new V(), lag=new V(); // pull, lag: how far the engine leaves the view behind
+  const stood=new V(), rocked=new T.Quaternion(), LEVEL=new T.Quaternion(); let touch=false, lift=0, floor=.045;
+  let kick=0, bump=0, lastT=0, bank=0, bankTo=0, lastYaw=0, pose=Array(14).fill(0);
   // A far satellite is drawn nearer and smaller on the same line of sight, which looks the same, and never less
   // than MIN radians across: at hundreds of kilometres a real one is far below a pixel.
   const NEAR=60, MIN=.06, SPAN=19.6;
@@ -420,9 +462,15 @@ function createEVA(renderer) {
   }
   // light: {sun: unit vector in this frame, color: sunlight reaching it, env: light probe}.
   // background(cam) draws the orbital view behind, once cam is placed.
-  // jump: null or {k: progress 0-1, a, b: where the satellites left and aimed for are}.
+  // jump: null or {free: whether you are clear of both satellites, q: attitude,
+  // joints, look (head), noz (each main nozzle's push): see flight.js, c: from the feet's middle to the centre of mass, at: where that is, jet, trim: the small jets' turning torque and push, body axes, knock: how hard you hit something, m/s, a, b: where the satellites left and aimed for are, push: the engine's, m/s²,
+  // still: keep the view steady, tilt: how the satellite you left, or once you have caught it (caught) the next one, has turned}.
   // others: [{p, q, lit: 0-1}], satellites to draw as models. Positions are in this frame, metres from the deck.
   // deck: the heading of the satellite you stand on (or left), in this frame; jump.qb: the one you jump to.
+  // Solar arrays turn about their boom (the satellite's x axis) to face the Sun as squarely as that one axis allows.
+  const sl=new V(), X=new V(1,0,0), qw=new T.Quaternion(), pw=new V(), BOOM=new V(0,-1.65,0);
+  const track=(q,sunDir)=>{ sl.copy(sunDir).applyQuaternion(qw.copy(q).invert()); return Math.atan2(sl.z,sl.y); };
+  const steer=(b,sunDir)=>{ const a=track(b.quaternion,sunDir); for(const c of b.children) if(c.name==='wing') c.rotation.x=a; };
   const Q29=new T.Quaternion().setFromAxisAngle(Y,.29);
   function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
     for(const p of twinkle) if(p.visible){
@@ -436,76 +484,107 @@ function createEVA(renderer) {
       c.needsUpdate=true;
     }
     for(const l of glow) l.intensity=(l.userData.on||0)*GLOW_LIGHT*(.85+.15*Math.sin(t*3.1));
-    const a=innerWidth/innerHeight, narrow=a<.92, k=jump?jump.k:0;
-    if(jump && !previous) faceA=face;
+    const a=innerWidth/innerHeight, narrow=a<.92, air=!!jump;
     if(previous && !jump) landing=t;
-    previous=!!jump;
-    const impact=Math.max(0,1-(t-landing)*2.8);
+    if(jump&&touch&&!jump.air&&!jump.still) bump=.4; if(jump&&jump.knock>.4&&!jump.still) bump=Math.max(bump,Math.min(1,jump.knock/4)); touch=!!jump&&jump.air; // the hands catch the rail
+    const started=previous; previous=!!jump;
     const breath=Math.sin(t*1.64);
-    // push: crouch, then straighten as the game starts the flight at k=.12; glide: arms ahead; tuck: legs swing under.
-    const push=jump?smooth(0,.08,k)*(1-smooth(.1,.16,k)):0, glide=jump?smooth(.1,.3,k)*(1-smooth(.6,.7,k)):0;
-    const tuck=jump?Math.sin(PI*smooth(.62,.88,k)):0, brace=jump?smooth(.84,.98,k):0;
-    torso.position.y=.91+.004*breath-.095*impact-.12*push;
-    torso.rotation.x=.036+.008*breath+.18*impact+.35*push-.1*glide+.4*tuck;
-    head.rotation.set(-.055+.032*Math.cos(t*.76)-.45*glide,.22*Math.sin(t*.52)-.13,0);
+    const dt=Math.min(Math.max(t-lastT,0),.1); lastT=t;
+    // At rest the body takes the posture it drifts to in weightlessness: arms floating up in front, knees a little bent.
+    torso.position.y=.91+.004*breath; torso.rotation.x=.036+.008*breath;
+    head.rotation.set(-.055+.032*Math.cos(t*.76),.22*Math.sin(t*.52)-.13,0);
     arms.forEach((arm,i)=>{
       const s=i?1:-1;
-      arm.rotation.z=s*(.215+.018*breath+.24*impact+.35*push+1.05*brace);
-      arm.rotation.x=.105+.046*Math.sin(t*.9+i*PI)+.5*push-2.75*glide-.5*tuck;
-      legs[i].rotation.set(-.064-.31*impact-.6*push+.1*glide-1.45*tuck-.2*brace,0,s*.119);
-      knees[i].rotation.x=.095+.68*impact+1.3*push+.15*glide+1.9*tuck+.35*brace;
+      arm.rotation.set(-.515+.046*Math.sin(t*.9+i*PI),0,s*(.215+.018*breath)); elbows[i].rotation.x=-.36;
+      legs[i].rotation.set(-.164,0,s*.119); knees[i].rotation.x=.215;
     });
+    // In a jump, take-off and touchdown included, every joint is where the physics puts it; then they ease into standing.
+    if(air){ torso.position.y=.91; torso.rotation.x=0; pose=[...jump.joints,...jump.look]; }
+    const held=air?1:1-smooth(0,.7,t-landing);
+    if(held) [0,1].forEach(i=>{ const s=i?1:-1, o=i*6, m=(r,k,v)=>{r[k]+=(v-r[k])*held;}; m(arms[i].rotation,'x',pose[o]); m(arms[i].rotation,'z',s*pose[o+1]); m(elbows[i].rotation,'x',pose[o+2]); m(legs[i].rotation,'x',pose[o+3]); m(legs[i].rotation,'z',s*pose[o+4]); m(knees[i].rotation,'x',pose[o+5]); });
+    if(held){ head.rotation.x+=(pose[12]-head.rotation.x)*held; head.rotation.y+=(pose[13]-head.rotation.y)*held; }
     if(menu) face=PI;
-    else if(jump){ // turn to face the next satellite while crouching, then keep facing that way after landing
-      dv.copy(jump.b).sub(jump.a).normalize();
-      if(dv.x*dv.x+dv.z*dv.z>.01) face=faceA+wrap(Math.atan2(dv.x,dv.z)-faceA)*smooth(0,.12,k);
-    }
+    else if(started&&!jump) face=Math.atan2(at.set(0,0,1).applyQuaternion(body).x,at.z); // stand the way you came down
     upright.setFromAxisAngle(Y,menu?-.38:face);
-    pilot.quaternion.copy(upright); pilot.position.set(0,.026,0);
-    if(jump){ // head toward the next satellite, belly to Earth, turning about the waist
-      fz.copy(Y).addScaledVector(dv,-dv.dot(Y));
-      if(fz.lengthSq()<.04) fz.copy(FWD).addScaledVector(dv,-dv.dot(FWD));
-      fz.normalize().negate();
-      dive.setFromRotationMatrix(m4.makeBasis(hx.crossVectors(dv,fz),dv,fz));
-      pilot.quaternion.slerp(dive,smooth(.1,.3,k)*(1-smooth(.62,.88,k)));
-      pilot.position.copy(PIV).sub(at.copy(LOC).applyQuaternion(pilot.quaternion));
+    pilot.quaternion.copy(upright); pilot.position.set(0,.026,0); if(held&&!air&&!menu){ pilot.quaternion.slerp(body,held); pilot.position.lerp(stood,held); }
+    let bankAim=0; pull.set(0,0,0);
+    if(air){
+      body.copy(jump.q); pilot.quaternion.copy(body); pilot.position.copy(jump.at).sub(jump.c); stood.copy(pilot.position); if(!lift) lift=t; pilot.position.y+=.026*(1-smooth(0,.4,t-lift)); // it turns about the centre of mass
+      if(!jump.still){
+        // The view banks into its turns, and is on a loose spring: the engine pulls
+        // you away from it, as far as the frame allows, and braking throws you back at it.
+        const d=yaw-lastYaw; if(dt) bankAim=T.MathUtils.clamp((d-2*PI*Math.round(d/(2*PI)))/dt*.4,-.5,.5);
+        const g=jump.push.length(); pull.copy(jump.push).multiplyScalar(-Math.min(2.6,1.5*a)*(g/(g+30))/(g||1)); pull.y*=.35; // less room up and down, between the panels
+      }
     }
+    lastYaw=yaw;
+    // Eased twice, so the view starts and stops moving gently.
+    const ease=1-Math.exp(-4.5*dt); bankTo+=(bankAim-bankTo)*ease; bank+=(bankTo-bank)*ease; lag.lerp(pull,1-Math.exp(-3*dt));
+    if(!air) lift=0;
+    if(menu){ bank=bankTo=0; lag.set(0,0,0); }
+    const thrust=air?jump.push.length():0;
+    jets.main.forEach((j,i)=>{ if(thrust>.3) j.quaternion.setFromUnitVectors(UP,at.fromArray(jump.noz[i]).normalize().negate()); fire(j,thrust>.3?.45+thrust/75:0,t); });
+    flame.intensity=thrust>.3?(1.2+thrust/40)*(.9+.1*Math.sin(t*53))*unexposed.uniform.value:0;
+    for(const j of jets.turn) fire(j,air?T.MathUtils.clamp(Math.max(1.4*jump.jet.dot(j.userData.torque)/150-.2,-.6*jump.trim.dot(j.userData.dir)),0,1):0,t);
     busB.visible=!!jump;
     turn=menu?orbit+.045*Math.sin(t*.32):yaw;
     // In the ride view the orbital camera copies this one's direction and field of view.
-    tilt=menu?elevation+.015*Math.cos(t*.41):Math.max(.045,pitch);
+    floor+=((jump&&jump.free?-.7:.045)-floor)*(1-Math.exp(-6*dt)); // in open space the camera may go below you
+    tilt=menu?elevation+.015*Math.cos(t*.41):Math.max(floor,pitch);
     const radius=menu?zoom*(narrow?5.75:4.87):Math.max(2.2,Math.min(8.9,5*Math.sqrt(dist/.045)));
-    const focus=new V(0,menu?(narrow?1.30:.89):1.47,0);
-    cam.fov=menu?38:50; cam.aspect=a; cam.clearViewOffset();
+    const focus=new V(0,menu?(narrow?1.30:.89):1.47,0).add(lag);
+    // The view widens with the time-lapse, as speed does to a lens, shakes with the engine and jolts when you land.
+    const go=jump&&!jump.still; kick+=((go&&jump.air?1.35*Math.log2(Math.max(1,jump.rate))+Math.min(5,thrust*.05):0)-kick)*(1-Math.exp(-2.2*dt)); bump*=Math.exp(-7*dt);
+    cam.fov=menu?38:50+kick; cam.aspect=a; cam.clearViewOffset();
     if(menu&&!narrow) cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.137,0,innerWidth,innerHeight);
     cam.position.set(Math.sin(turn)*Math.cos(tilt),Math.sin(tilt),Math.cos(turn)*Math.cos(tilt)).multiplyScalar(radius).add(focus);
     cam.lookAt(focus);
-    if(!menu&&pitch<.045) cam.rotateX(.045-pitch); // looking up: the camera stays above the deck and tilts past the astronaut
+    if(!menu&&pitch<floor) cam.rotateX(floor-pitch); // looking up: the camera stays above the deck and tilts past the astronaut
+    cam.rotateZ(bank);
+    if(!menu&&(go||bump>.01)){ const k=go?.0028*Math.min(1,thrust/60):0, n=(a,b)=>Math.sin(t*a)+.6*Math.sin(t*b+1.3); cam.rotateX(k*n(61,97)-.022*bump*Math.sin(bump*9)); cam.rotateY(k*n(53,89)); cam.rotateZ(k*.7*n(47,71)); }
     cam.updateMatrixWorld();
     background(cam);
     if(deck) bus.quaternion.copy(deck).multiply(Q29); else bus.rotation.set(0,-.36,0);
     bus.position.set(0,0,0); bus.scale.setScalar(1);
+    // A satellite you push or grab turns about its own centre, below the deck; it takes the last of that out once you stand.
+    const tip=b=>{ b.quaternion.premultiply(rocked); b.position.add(at.set(0,DEEP,0).applyQuaternion(rocked).multiplyScalar(b.scale.y)); b.position.y-=DEEP*b.scale.y; };
+    if(jump) rocked.copy(jump.tilt); else if(held&&!menu){ rocked.slerp(LEVEL,1-held); tip(bus); }
     if(jump){
-      bus.scale.setScalar(far(level(jump.a,deck),bus.position));
-      busB.quaternion.copy(jump.qb).multiply(Q29); busB.scale.setScalar(far(level(jump.b,jump.qb),busB.position));
+      bus.scale.setScalar(far(jump.a,bus.position)); if(!jump.caught) tip(bus);
+      busB.quaternion.copy(jump.qb).multiply(Q29); busB.scale.setScalar(far(jump.b,busB.position)); if(jump.caught) tip(busB);
     }
-    icons.forEach(im=>im.count=Math.min(others.length,MAXI));
-    for(let i=0;i<icons[0].count;i++){
+    steer(bus,light.sun); if(jump) steer(busB,light.sun);
+    wreck(bus,junkA); if(jump){ wreck(busB,junkB); if(junkB) busB.quaternion.multiply(tq.setFromAxisAngle(X,3*smooth(15,400,jump.b.length()))); } // it is caught level: tumbling stops as you arrive
+    let ni=0, nj=0;
+    for(let i=0;i<Math.min(others.length,MAXI);i++){
       const o=others[i], s=far(o.p,at);
       // The Sun here is the astronaut's sunlight: dim a model in Earth's shadow only while the astronaut is in sunlight.
-      m4.compose(at,o.q,size.setScalar(s)); shade.setScalar(Math.max(o.lit,1-light.color.g,.1));
-      for(const im of icons){ im.setMatrixAt(i,m4); im.setColorAt(i,shade); }
+      shade.setScalar(Math.max(o.lit,1-light.color.g,.1));
+      if(o.junk){
+        spin(qw.copy(o.q),o.id%1000,t); m4.compose(at,qw,size.setScalar(s));
+        for(const im of bits){ im.setMatrixAt(nj,m4); im.setColorAt(nj,shade); } nj++; continue;
+      }
+      m4.compose(at,o.q,size.setScalar(s));
+      icons[0].setMatrixAt(ni,m4); icons[1].setMatrixAt(ni,m4);
+      pw.copy(BOOM).applyQuaternion(o.q).multiplyScalar(s).add(at);
+      const a=track(o.q,light.sun); icons[2].setMatrixAt(ni,m4.compose(pw,qw.copy(o.q).multiply(tq.setFromAxisAngle(X,a)),size));
+      for(const im of icons) im.setColorAt(ni,shade); ni++;
     }
-    for(const im of icons){ im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; }
+    icons.forEach(im=>im.count=ni); bits.forEach(im=>im.count=nj);
+    for(const im of [...icons,...bits]){ im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; }
     for(const l of lamps) l.intensity=light.lamp?LAMP_ON:LAMP_OFF;
     sun.position.copy(light.sun).multiplyScalar(6);
     sun.color.copy(light.color);
+    follow.position.set(.5,.8,.6).applyQuaternion(cam.quaternion); follow.intensity=menu?0:(.12+.75*(1-smooth(0,.12,light.color.g)))*Math.min(1,unexposed.uniform.value);
     scene.environment=light.env;
     renderer.autoClear=false;
     renderer.clearDepth();
     renderer.render(scene,cam);
     renderer.autoClear=true;
   }
+  render.face=()=>face; render.cam=cam;
+  render.warm=env=>{ scene.environment=env; return renderer.compileAsync(scene,cam); }; // build every shader ahead of the first frame
+  render.setJunk=(a,b)=>{ junkA=a; junkB=b; }; // whether what you stand on, and what you jump to, is junk
   render.setCrew=n=>mates.forEach((m,i)=>m.visible=i<n);
   render.setSuit=hex=>fabric.color.set(hex); // the soft suit; the hard torso and helmet stay white
   render.setDeco=kind=>{

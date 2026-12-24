@@ -2,3 +2,4 @@ node_modules/
 _site/
 *.tmp
 .wrangler/
+data/changes.json

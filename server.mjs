@@ -11,6 +11,8 @@ const assets = new Map([
   ['presence.js', 'text/javascript'],
   ['eva.js', 'text/javascript'],
   ['earth.js', 'text/javascript'],
+  ['facts.js', 'text/javascript'],
+  ['flight.js', 'text/javascript'],
   ['data/bsc5.bin', 'application/octet-stream'],
   ...['day-jul','day-dec','night','clouds','topo'].map(kind => [`img/earth-${kind}.jpg`, 'image/jpeg']),
   ['img/sky-milkyway.jpg', 'image/jpeg']

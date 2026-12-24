@@ -1,15 +1,29 @@
 // The geostationary game only works if the belt links up at its jump reach, so check in the current data that most
-// of it is one group, jump by jump: you start in that group, on the satellite nearest you. Also check
-// the shape of a jump: it spans the gap exactly and leaves and lands above both decks.
+// of it is one group, jump by jump: you start in that group, on the satellite nearest you. The hops
+// themselves are tested in flight.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as SAT from 'satellite.js';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const {ORBITS, ease} = new Function(html.match(/const CAT_KEYS[\s\S]*?\n\};/)[0] + html.match(/const ease = .+;$/m)[0] + 'return {ORBITS, ease};')();
+const {ORBITS} = new Function(html.match(/const CAT_KEYS[\s\S]*?\n\};/)[0] + 'return {ORBITS};')();
 const rows = fs.readFileSync(new URL('../data/objects.csv', import.meta.url), 'utf8').trim().split('\n').slice(1).map(l => l.split(','));
 const when = new Date(rows.map(f => f[3]).sort()[rows.length >> 1].slice(0, 19) + 'Z'); // median epoch of the data
+
+test('the page scripts parse', () => { // the tests below only read parts of them
+  for (const f of ['eva.js', 'earth.js', 'facts.js', 'flight.js', 'presence.js']) new Function(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
+  for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(js);
+});
+
+test('fewer pixels are drawn only where that makes frames faster', () => {
+  const createPacer = new Function(fs.readFileSync(new URL('../earth.js', import.meta.url), 'utf8') + '\nreturn createPacer;')();
+  const play = cost => { const pace = createPacer(); let s = 1; for (let i = 0; i < 2000; i++) s = pace(cost(s, i)) ?? s; return s; };
+  assert.equal(play(() => 16.7), 1); // fast enough
+  assert.equal(play(() => 33.3), 1); // a 30 Hz screen: fewer pixels change nothing, so back to all of them
+  assert.equal(play((s, i) => i % 40 ? 16.7 : 120), 1); // a hitch now and then
+  const slow = play(s => 40 * s * s); assert.ok(slow < 0.8 && slow >= 0.4, `ends at ${slow}`);
+});
 
 test('the geostationary belt links up at its reach', () => {
   const geo = ORBITS.geo, belt = rows.map(f => ({n: +f[4], e: +f[5], f})).filter(geo.start).map(({f}) => {
@@ -26,28 +40,18 @@ test('the geostationary belt links up at its reach', () => {
   assert.ok(big.length >= 0.85 * belt.length, `only ${big.length} of ${belt.length} geostationary satellites link up`);
 });
 
-test('a jump spans the gap exactly and eases out of one deck and into the next', () => {
-  for (const D of [2e3, 1.4e5, 8e5, 4e6]) { // metres
-    let last = -1;
-    for (let i = 0; i <= 1000; i++) { const x = ease(i / 1000, D); assert.ok(x >= last, `D=${D}: goes back at k=${i / 1000}`); last = x; }
-    assert.equal(ease(0, D), 0); assert.ok(Math.abs(ease(1, D) - D) < 1e-6 * D);
-    assert.ok(ease(0.02, D) < 2 && D - ease(0.97, D) < 2, `D=${D}: the ends go by too fast`);
-  }
-});
-
-test('a straight jump never cuts through the deck it leaves or the one it lands on', async () => {
-  const THREE = await import('three'), D = Math.PI / 180, eva = fs.readFileSync(new URL('../eva.js', import.meta.url), 'utf8');
-  const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  const level = new Function('V', 'Y', 'smooth', eva.match(/const lv=[\s\S]*?\n  \}/)[0] + '\nreturn level;')(THREE.Vector3, new THREE.Vector3(0, 1, 0), smooth);
-  for (const tilt of [0, 0.4, 1.1]) for (let b = -40; b <= 40; b += 5) {
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.6, 0, 0.8), tilt), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    const dir = new THREE.Vector3(Math.cos(b * D), Math.sin(b * D), 0).applyQuaternion(q); // the line, b° above this deck's plane
-    for (let x = 0; x <= 30; x += 0.25) for (const p of [dir.clone().multiplyScalar(-x), dir.clone().multiplyScalar(x)]) { // a deck left behind, one ahead
-      const drawn = level(p, q).clone();
-      if (x <= 8) assert.ok(-drawn.dot(up) > -1e-9, `${b}° from a deck, ${x} m away: the astronaut is ${(-drawn.dot(up)).toFixed(2)} m below it`);
-      if (x >= 20) assert.ok(drawn.distanceTo(p) < 1e-9, `${b}° from a deck, ${x} m away: it is not drawn where it is`);
-    }
-  }
+test('nobody is stranded: a full tank with nothing in reach still finds a satellite, an empty one waits', () => {
+  const R = 6371, v = 7.6 / R; // three satellites: you, one 3,000 km ahead on your orbit, one closer but head-on
+  const run = new Function('R', 'P', 'VEL', 'fuel', 'BASE', fs.readFileSync(new URL('../flight.js', import.meta.url), 'utf8') + html.match(/const TANK = .+/)[0] + `
+    const N = 3, REACH = 800 / R, ATMOSPHERE_R = 1 + 100 / R, phase = 'play', plat = 0, flight = null, mode = 'map', geo = null;
+    const ST = new Float32Array(N), tmp = [0, 0, 0], tmpV = [0, 0, 0], at = a => ({x: a[0], y: a[1], z: a[2]}), PP = at(P[0]), PV = at(VEL[0]); let cands;
+    const posAt = (i, t, o) => Object.assign(o, P[i]), velAt = (i, p, o) => Object.assign(o, VEL[i]);
+    ` + html.match(/function segMinR\([\s\S]*?(?=function jumpTo)/)[0] + '\nupdateReach(0); return {cands, TANK};');
+  const r = 1.2, a = 3000 / R / r, P = [[r, 0, 0], [r * Math.cos(a), r * Math.sin(a), 0], [r * Math.cos(-0.35), r * Math.sin(-0.35), 0]];
+  const VEL = [[0, v, 0], [-v * Math.sin(a), v * Math.cos(a), 0], [0, -v, 0]], base = new Float32Array(3);
+  const full = run(R, P, VEL, 15, base);
+  assert.equal(full.TANK, 15); assert.deepEqual(full.cands.map(c => c.i), [1]); assert.ok(full.cands[0].dv <= 15);
+  assert.equal(run(R, P, VEL, 13, base).cands.length, 0);
 });
 
 test('the title view puts the Moon beside the astronaut, lights its face and keeps the ground sunlit', async () => {
