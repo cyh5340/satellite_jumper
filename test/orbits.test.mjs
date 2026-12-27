@@ -49,9 +49,9 @@ test('nobody is stranded: a full tank with nothing in reach still finds a satell
     ` + html.match(/function segMinR\([\s\S]*?(?=function jumpTo)/)[0] + '\nupdateReach(0); return {cands, TANK};');
   const r = 1.2, a = 3000 / R / r, P = [[r, 0, 0], [r * Math.cos(a), r * Math.sin(a), 0], [r * Math.cos(-0.35), r * Math.sin(-0.35), 0]];
   const VEL = [[0, v, 0], [-v * Math.sin(a), v * Math.cos(a), 0], [0, -v, 0]], base = new Float32Array(3);
-  const full = run(R, P, VEL, 15, base);
-  assert.equal(full.TANK, 15); assert.deepEqual(full.cands.map(c => c.i), [1]); assert.ok(full.cands[0].dv <= 15);
-  assert.equal(run(R, P, VEL, 13, base).cands.length, 0);
+  const full = run(R, P, VEL, 17, base);
+  assert.equal(full.TANK, 17); assert.deepEqual(full.cands.map(c => c.i), [1]); assert.ok(full.cands[0].dv <= 17);
+  assert.equal(run(R, P, VEL, 15, base).cands.length, 0);
 });
 
 test('the title view puts the Moon beside the astronaut, lights its face and keeps the ground sunlit', async () => {

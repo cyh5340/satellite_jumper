@@ -40,7 +40,7 @@ export class Room extends DurableObject {
     const validId = n => Number.isSafeInteger(n) && n > 0 && n < 1e9;
     if (typeof name !== 'string' || !/^[a-z0-9_-]{1,16}$/i.test(name) ||
         !validId(from) || !validId(to) || !Number.isFinite(start) || !Number.isFinite(end) ||
-        (from !== to && !(end > start && end - start <= 11000 && Math.abs(start - now) < 30000)))
+        (from !== to && !(end > start && end - start <= 20000 && Math.abs(start - now) < 30000)))
       return socket.close(1008, 'Bad ride');
     s.player = {id: s.id, name, from, to, start, end};
     socket.serializeAttachment(s);

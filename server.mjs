@@ -13,6 +13,7 @@ const assets = new Map([
   ['earth.js', 'text/javascript'],
   ['facts.js', 'text/javascript'],
   ['flight.js', 'text/javascript'],
+  ['suit.js', 'text/javascript'],
   ['data/bsc5.bin', 'application/octet-stream'],
   ...['day-jul','day-dec','night','clouds','topo'].map(kind => [`img/earth-${kind}.jpg`, 'image/jpeg']),
   ['img/sky-milkyway.jpg', 'image/jpeg']
@@ -57,7 +58,7 @@ room.on('connection', socket => {
     const validId = n => Number.isSafeInteger(n) && n > 0 && n < 1e9;
     if (typeof name !== 'string' || !/^[a-z0-9_-]{1,16}$/i.test(name) ||
         !validId(from) || !validId(to) || !Number.isFinite(start) || !Number.isFinite(end) ||
-        (from !== to && !(end > start && end - start <= 11000 && Math.abs(start-now) < 30000)))
+        (from !== to && !(end > start && end - start <= 20000 && Math.abs(start-now) < 30000)))
       return socket.close(1008);
     clearTimeout(joinTimeout);
     players.set(socket, {id, name, from, to, start, end});
