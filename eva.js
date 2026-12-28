@@ -303,6 +303,117 @@ function createEVA(renderer) {
   tube(scrap,rubber,.018,[.9,-.05,.4],[1.5,.2,.7],[1.9,-.1,.4],[2.3,.25,.9]); tube(scrap,orange,.014,[-1,-.05,-.4],[-1.5,-.35,-.8],[-1.7,.1,-1.3],[-2.3,-.1,-1.2]);
   tube(scrap,brass,.012,[.2,-.1,-1.2],[.3,.25,-1.7],[-.1,.1,-2.1],[.2,-.3,-2.4]);
   const wreck=(b,junk)=>{ for(const c of b.children) if(c.name!=='mate') c.visible=(c.name==='scrap')===junk; };
+  // Keep the original component transforms before batching the intact spacecraft.
+  const splitBus = bus.clone(), debris = group(scene), fragments = [];
+  debris.visible = false;
+  const sparks=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
+    color:0xffdaa0,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+  }),180);
+  sparks.frustumCulled=false;
+  debris.add(sparks);
+  const specks=[], tracer=new T.Object3D();
+  let splitWing = 0;
+  function prepareFragments(){
+    splitBus.updateMatrixWorld(true);
+    let seed=816;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    const direction=()=>new V(rand()-.5,rand()-.5,rand()-.5).normalize();
+    for(let i=0;i<sparks.count;i++){
+      const v=direction().multiplyScalar(4+rand()*35);
+      v.x+=7;
+      specks.push(v);
+    }
+    for(const part of splitBus.children){
+      const wing=part.name==='wing', junk=part.name==='scrap';
+      part.traverse(o=>{
+        if(!o.isMesh) return;
+        const obj=o.clone(false), pivot=group(debris);
+        const p=new T.Box3().setFromObject(o).getCenter(new V());
+        o.matrixWorld.decompose(obj.position,obj.quaternion,obj.scale);
+        obj.position.sub(p); pivot.add(obj);
+        obj.castShadow=false;
+        const axis=direction(), v=direction().multiplyScalar(wing?3+rand()*8:4+rand()*22);
+        v.x+=wing?p.x*.9:5;
+        fragments.push({pivot,p,axis,v,junk,wing,speed:1+rand()*(wing?4:11),delay:wing?.014*Math.abs(p.x):0});
+      });
+    }
+  }
+  // The impactor crosses the hull at age zero, shedding hot fragments.
+  const ejecta=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial(),240);
+  ejecta.frustumCulled=false;
+  scene.add(ejecta);
+  const jetLight=attach(scene,new T.PointLight(0xff5011,0,16),0,0,0);
+  const streamAxis=new V(-.54,1,.27).normalize(), moltenColor=new T.Color();
+  function eruption(age){
+    ejecta.visible=age!=null && age> -1.6 && age<1.65;
+    impactor.visible=ejecta.visible && age<.04;
+    jetLight.intensity=0;
+    if(!ejecta.visible) return;
+    const front=age*25;
+    impactor.position.copy(bus.position).addScaledVector(streamAxis,front);
+    impactor.rotation.set(age*1.3,age*1.7,.8+age*.45);
+    impactor.scale.set(.88,1.15,.83).multiplyScalar(1-smooth(0,.04,age));
+    jetLight.position.copy(bus.position).addScaledVector(streamAxis,Math.min(0,front));
+    jetLight.intensity=170*smooth(-1.5,-.1,age)*(1-smooth(.08,.86,age));
+    ejecta.position.copy(bus.position);
+    for(let i=0;i<ejecta.count;i++){
+      const k=i/ejecta.count, spin=i*2.4, d=front-27*k*k;
+      const spread=(.93+4*k)*(.65+.35*Math.sin(i*17));
+      tracer.position.copy(streamAxis).multiplyScalar(d);
+      tracer.position.x+=spread*Math.sin(spin);
+      tracer.position.z+=spread*Math.cos(spin);
+      const radius=(.016+.135*(1-k)**3)*(.72+.28*Math.cos(i*13))*
+        (1-smooth(0,12,d));
+      tracer.quaternion.setFromUnitVectors(Y,streamAxis);
+      tracer.rotateY(spin+age*7);
+      tracer.scale.set(radius,1.27*radius,radius*.83);
+      tracer.updateMatrix();
+      ejecta.setMatrixAt(i,tracer.matrix);
+      ejecta.setColorAt(i,moltenColor.setRGB(2.85*(1-k),.43*(1-k)**4+.025,.009));
+    }
+    ejecta.instanceMatrix.needsUpdate=ejecta.instanceColor.needsUpdate=true;
+  }
+  function breakup(age){
+    const split=age!=null && age>=0;
+    if(split) bus.visible=false;
+    debris.visible=split && age<6 && bus.position.distanceTo(cam.position)<59;
+    if(!debris.visible) return;
+    if(!fragments.length) prepareFragments();
+    debris.position.copy(bus.position); debris.quaternion.copy(bus.quaternion);
+    sparks.visible=age<.72;
+    if(sparks.visible){
+      sparks.material.opacity=(1-age/.72)**2;
+      specks.forEach((v,i)=>{
+        tracer.position.copy(v).multiplyScalar(age);
+        tracer.position.y-=.4;
+        tracer.quaternion.setFromUnitVectors(Y,axisV.copy(v).normalize());
+        tracer.scale.set(.025,v.length()*.012,.025);
+        tracer.updateMatrix();
+        sparks.setMatrixAt(i,tracer.matrix);
+      });
+      sparks.instanceMatrix.needsUpdate=true;
+    }
+    for(const {pivot,p,axis,v,junk,wing,speed,delay} of fragments){
+      pivot.visible=junk===junkA;
+      if(!pivot.visible) continue;
+      const t=Math.max(0,age-delay);
+      pivot.position.copy(p);
+      if(wing){
+        pivot.position.y+=.285;
+        pivot.position.applyAxisAngle(X,splitWing);
+        pivot.position.y-=.285;
+      }
+      pivot.position.addScaledVector(v,t);
+      pivot.quaternion.setFromAxisAngle(X,wing?splitWing:0);
+      pivot.rotateOnAxis(axis,t*speed);
+    }
+    if(age<.3){
+      boom.visible=true;
+      boom.position.copy(bus.position).addScaledVector(Y,-.35);
+      boom.scale.setScalar(5+age*28);
+      boom.material.opacity=(1-age/.3)**2;
+    }
+  }
   // Parts that never move against each other are merged, one mesh per material under each animated joint: about 370
   // meshes become about 60, each drawn twice a frame (shadow and colour), which is what kept phones under 20 fps.
   const joints=new Set([pilot,torso,pelvis,head,...arms,...elbows,...wrists,...boots,...fingers,...thumbs,...legs,...knees,bus,scrap,...wings]);
@@ -450,6 +561,90 @@ function createEVA(renderer) {
   sun.shadow.normalBias=.004; sun.shadow.bias=-.0002;
   // The camera that follows you carries a small lamp of its own, brighter in the dark, so you never lose sight of yourself.
   const follow=attach(scene,new T.DirectionalLight(0xdfe9ff,0),0,1,0);
+  const flare=attach(scene,new T.DirectionalLight(0xff6926,0),0,-1,0);
+  // Spin the whole fractured surface, including the glowing seams, in object space.
+  const basalt=new T.IcosahedronGeometry(1,6), rock=basalt.attributes.position;
+  for(let i=0;i<rock.count;i++){
+    const x=rock.getX(i), y=rock.getY(i), z=rock.getZ(i);
+    const radius=.91+.18*Math.sin(x*4+y*2)*Math.cos(5*z)+.072*Math.sin(13*y+7*z)*Math.cos(16*x);
+    rock.setXYZ(i,x*radius,y*radius,z*radius);
+  }
+  basalt.computeVertexNormals();
+  const crust=new T.MeshStandardMaterial({color:0x42302b,roughness:.93,flatShading:true});
+  crust.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 vStone;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vStone=position;');
+    s.fragmentShader=`varying vec3 vStone;
+      float chip(vec3 p){
+        p=fract(p*.1031); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z);
+      }
+      float grain(vec3 p){
+        vec3 b=floor(p), w=fract(p); w=w*w*(3.-2.*w);
+        vec2 e=vec2(0.,1.);
+        return mix(mix(mix(chip(b),chip(b+e.yxx),w.x),mix(chip(b+e.xyx),chip(b+e.yyx),w.x),w.y),
+          mix(mix(chip(b+e.xxy),chip(b+e.yxy),w.x),mix(chip(b+e.xyy),chip(b+1.),w.x),w.y),w.z);
+      }\n`+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+        vec3 q=vStone*3.7;
+        float grit=grain(q*8.)+.5*grain(q*21.);
+        float seam=abs(grain(q+.48*grain(q*2.5))+.093*grit-.57);
+        float hot=(1.-smoothstep(.0,.073,seam))*(.32+grain(q*.62));
+        diffuseColor.rgb*=.24+grit;
+        totalEmissiveRadiance+=vec3(1.,.056,.003)*(.55*exp(-seam*13.)+hot*hot*2.)
+          +vec3(2.,1.,.08)*pow(hot,5.);`);
+  };
+  const impactor=new T.Mesh(basalt,crust);
+  impactor.visible=false;
+  scene.add(impactor);
+  const passing=new T.InstancedMesh(basalt,crust,12);
+  const chips=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial(),540);
+  for(const m of [passing,chips]){ m.frustumCulled=false; m.count=0; scene.add(m); }
+  const source=new V(), target=new V(), velocity=new V(), lateral=new V();
+  const trailColor=new T.Color();
+  function volcanicLight(light,jump){
+    passing.count=chips.count=0;
+    flare.intensity=0;
+    flare.position.set(0,-.04,0);
+    if(!light.eruptions) return;
+    for(const e of light.eruptions.events){
+      source.copy(e.normal).sub(light.origin).applyQuaternion(light.toLocal);
+      const fade=1-smooth(.54,.87,source.length());
+      if(!fade) continue;
+      source.normalize();
+      flare.intensity+=fade*e.burst*4.8;
+      flare.position.addScaledVector(source,fade*e.burst);
+      if(e.age<1.4 || e.age>12 || (!jump.alone && jump.elapsed>0)) continue;
+      lateral.copy(e.side).applyQuaternion(light.toLocal);
+      for(let i=0;i<4;i++){
+        const age=e.age-[5.9,4.73,6.28,8.42][i];
+        if(age< -4.4 || age>2.5) continue;
+        const radius=[.93,.19,.32,.42][i];
+        const fadeIn=smooth(-4.4,-3.4,age)*(1-smooth(1.4,2.5,age))*
+          (jump.alone?1:1-smooth(-1.4,0,jump.elapsed));
+        target.copy(jump.at).addScaledVector(lateral,e.sign*(3.7+2*Math.sin(i*23)))
+          .addScaledVector(Y,3.1+Math.sin(i*21)).addScaledVector(source,4.3+i);
+        velocity.copy(source).multiplyScalar(-9-i*1.4).addScaledVector(Y,1.6+i*.22)
+          .addScaledVector(lateral,Math.cos(i*3.6)*1.25);
+        tracer.position.copy(target).addScaledVector(velocity,age);
+        tracer.rotation.set(age*.71+i,age*.46+e.phase,age*.39-i);
+        tracer.scale.set(1.34,.86,1.02).multiplyScalar(radius*fadeIn);
+        tracer.updateMatrix();
+        passing.setMatrixAt(passing.count++,tracer.matrix);
+        // Shed chips into a widening wake. Each chip follows its own drift.
+        for(let j=0;j<45;j++){
+          const s=(e.age*.62+j*.618034)%1, r=radius*(.016+.059*Math.sin(j*87)**4)*fadeIn*(1-s);
+          tracer.position.copy(target).addScaledVector(velocity,age-.68*s)
+            .addScaledVector(lateral,radius*Math.cos(j*13)*(.6+s*1.2));
+          tracer.position.y+=radius*Math.sin(j*71)*(.62+1.4*s);
+          tracer.rotation.set(age+j,j*7,s*6);
+          tracer.scale.set(r*.7,r*1.4,r);
+          tracer.updateMatrix();
+          chips.setMatrixAt(chips.count,tracer.matrix);
+          chips.setColorAt(chips.count++,trailColor.setRGB(3*(1-s),.31*(1-s)**3,.012));
+        }
+      }
+    }
+    if(passing.count) passing.instanceMatrix.needsUpdate=chips.instanceMatrix.needsUpdate=chips.instanceColor.needsUpdate=true;
+  }
   // Helmet lamps, one each side of the helmet as on NASA's suit (its LED helmet lights). Off, they are a glow that only
   // shows once the exposure opens up in Earth's shadow; switched on (light.lamp) they light what they point at. In
   // vacuum nothing scatters the light, so there is no visible beam: only the lit patch, with black shadows.
@@ -462,7 +657,7 @@ function createEVA(renderer) {
   let orbit=0, elevation=.18, zoom=1, drag=null;
   const screen=document.querySelector('#screen');
   screen.addEventListener('pointerdown',e=>{
-    if(e.target.closest('input,select,button,a,label,textarea'))return; // controls keep their taps; anywhere else turns the view
+    if(e.target.closest('input,select,button,a,label,textarea,summary'))return; // controls keep their taps; anywhere else turns the view
     drag=e; screen.setPointerCapture(e.pointerId);
   });
   screen.addEventListener('pointermove',e=>{
@@ -565,6 +760,29 @@ function createEVA(renderer) {
   const track=(q,sunDir)=>{ sl.copy(sunDir).applyQuaternion(qw.copy(q).invert()); return Math.atan2(sl.z,sl.y); };
   const steer=(b,sunDir)=>{ const a=track(b.quaternion,sunDir); for(const c of b.children) if(c.name==='wing') c.rotation.x=a; };
   const Q29=new T.Quaternion().setFromAxisAngle(Y,.29);
+  const rearCam=cam.clone(), localEye=new V(), rearEye=new V(1.92,.58,4.6), axisV=new V();
+  const normalAngles=new T.Euler(0,0,0,'YXZ'), rearAngles=normalAngles.clone();
+  let turnAngle=null;
+  function lookBack(jump){
+    const mix=jump.rear;
+    if(!mix){ turnAngle=null; return; }
+    // Orbit the suit, keeping its screen position continuous even across 180 degrees.
+    localEye.copy(cam.position).sub(jump.at).applyQuaternion(qw.copy(cam.quaternion).invert());
+    rearCam.position.copy(jump.at);
+    rearCam.lookAt(jump.a);
+    normalAngles.setFromQuaternion(cam.quaternion);
+    rearAngles.setFromQuaternion(rearCam.quaternion);
+    const delta=rearAngles.y-normalAngles.y;
+    turnAngle=delta+2*PI*Math.round(((turnAngle??0)-delta)/(2*PI));
+    normalAngles.y+=turnAngle*mix;
+    normalAngles.x+=(rearAngles.x+.03-normalAngles.x)*mix;
+    normalAngles.z*=1-mix;
+    cam.quaternion.setFromEuler(normalAngles);
+    cam.rotateY(.28*mix);
+    cam.position.copy(localEye.lerp(rearEye,mix)).applyQuaternion(cam.quaternion).add(jump.at);
+    cam.updateMatrixWorld();
+    render.offsetSight=true;
+  }
   function render(t,menu,yaw,pitch,dist,jump,light,background,others=[],deck=null) {
     for(const p of twinkle) if(p.visible){
       const c=p.geometry.attributes.color, a=c.array, b=p.userData.base;
@@ -713,7 +931,9 @@ function createEVA(renderer) {
     render.sight.copy(cam).rotateX(correction);
     render.sight.updateMatrixWorld();
     render.offsetSight=correction>.01;
+    lookBack(jump);
     background(cam);
+    volcanicLight(light,jump);
     if(deck) bus.quaternion.copy(deck).multiply(Q29); else bus.rotation.set(0,-.36,0);
     bus.position.set(0,0,0); bus.scale.setScalar(1);
     // A satellite you push or grab turns about its own centre, below the deck. The plates on the deck are 26 mm thick: it is drawn that much lower.
@@ -728,6 +948,9 @@ function createEVA(renderer) {
     }
     boom.visible=gone&&bang<.3; if(boom.visible){ boom.scale.setScalar((wreckAt?far(wreckAt,boom.position):(boom.position.set(0,-DEEP,0),1))*(5+40*bang)); boom.material.opacity=(1-bang/.3)**2; }
     steer(bus,light.sun); if(!jump.alone) steer(busB,light.sun);
+    if(jump.lavaAge==null || jump.lavaAge<0) splitWing=wings[0].rotation.x;
+    eruption(jump.lavaAge);
+    breakup(jump.lavaAge);
     wreck(bus,junkA); if(!jump.alone){ wreck(busB,junkB); if(junkB) busB.quaternion.multiply(tq.setFromAxisAngle(X,3*smooth(15,400,jump.b.length()))); } // it is caught level: tumbling stops as you arrive
     let ni=0, nj=0;
     for(let i=0;i<Math.min(others.length,MAXI);i++){

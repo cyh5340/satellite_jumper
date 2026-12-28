@@ -21,6 +21,8 @@ function createSky(renderer, scene, base = '') {
   const auroraTex = new T.DataTexture(new Uint8Array(360 * 181), 360, 181, T.RedFormat);
   auroraTex.minFilter = auroraTex.magFilter = T.LinearFilter; auroraTex.wrapS = T.RepeatWrapping;
   const U = {
+    uMolten: {value: false}, uFlow: {value: 0},
+    uVents: {value: Array.from({length: 5}, () => new T.Vector4(0,0,0,0))},
     tDay: load(`img/earth-day-${winter ? 'dec' : 'jul'}.jpg`, [1, 2, 6, 255], t => { t.colorSpace = T.SRGBColorSpace; }),
     tNight: load('img/earth-night.jpg', [0, 0, 0, 255], red),
     tClouds: {value: blank([0, 0, 0, 255])}, // live map, loaded below
@@ -44,6 +46,9 @@ function createSky(renderer, scene, base = '') {
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform mat4 projectionMatrix;
       uniform sampler2D tDay, tNight, tClouds, tTopo, tAurora;
+      uniform bool uMolten;
+      uniform float uFlow;
+      uniform vec4 uVents[5];
       uniform vec3 uSun; uniform mat3 uE2W; uniform float uNight, uAurora; uniform vec2 uCover;
       varying vec3 vWorld;
       #define PI 3.141592653589793
@@ -80,6 +85,31 @@ function createSky(renderer, scene, base = '') {
         vec3 f = floor(p), w = p - f; ivec3 i = ivec3(f); ivec2 o = ivec2(0, 1); w = w * w * (3.0 - 2.0 * w);
         return mix(mix(mix(hash(i), hash(i + o.yxx), w.x), mix(hash(i + o.xyx), hash(i + o.yyx), w.x), w.y),
           mix(mix(hash(i + o.xxy), hash(i + o.yxy), w.x), mix(hash(i + o.xyy), hash(i + o.yyy), w.x), w.y), w.z) * 2.0 - 1.0;
+      }
+      // Earth-fixed, warped ridges. Broad rivers feed fine, brighter cracks in cooling basalt.
+      vec3 magma(vec3 q, float px, float ocean, float lit) {
+        vec3 p = q * 34.0;
+        vec3 warp = vec3(noise(p), noise(p + 13.2), noise(p - 7.7));
+        vec3 w = p + .54 * warp;
+        // Advect the incandescent material faster than the surrounding plates.
+        float channel = noise(w * 1.65) + .26 * noise(w * 4.8);
+        vec3 drift = vec3(.64,-.42,.31) * uFlow;
+        float current = noise(w*6. + drift + warp);
+        float ripple = noise(w*12. + 2.1*drift + .45*current);
+        float grit = noise(w * 29.0) + .58 * noise(w * 68.0);
+        channel += .07 * current + .047 * ripple + .046 * grit;
+        float r = abs(channel);
+        float heat = clamp(.48 + .39 * warp.z + .18 * ocean + .16 * noise(p * .48 + .04*uFlow), .06, 1.);
+        float width = .008 + (.23 + .09*current) * heat * heat;
+        float aa = min(.16, .012 + .009 * px);
+        float flow = 1. - smoothstep(width-aa, width+aa, r);
+        float vein = abs(noise(w * 7.7) + .16 * grit);
+        float cracks = (1. - smoothstep(.006,.048+aa,vein)) * .024/(.024+aa);
+        float plates = smoothstep(.12,.55,noise(w*17.+drift+.36*current)+.24*grit);
+        float core = clamp(flow*(.69 + .32*heat + .22*ripple + .16*grit - .48*plates) + cracks*.73, 0., 1.);
+        vec3 crust = vec3(.036,.024,.029) * (.52 + lit) * max(.12, 1.+.7*grit+.54*ripple);
+        vec3 halo = vec3(.48,.023,.002) * exp(-7.*r) * (.22+heat);
+        return crust + halo + vec3(1.95,.15,.002)*core*core + vec3(1.6,1.45,.056)*pow(core,7.);
       }
       float detail(vec3 q, float c0, float px) {
         float sum = 0.0, amp = 0.5;
@@ -154,6 +184,26 @@ function createSky(renderer, scene, base = '') {
         vec3 col = vec3(0.0), air = PI * (BR * sR * pR + BMS * sM * pM);
         float alpha = 1.0 - dot(Tv, vec3(0.2126, 0.7152, 0.0722)); // stars and the Moon fade as they set into the air
 
+        if (uMolten) {
+          float ash = cover(textureGrad(tClouds, uc, cx, cy).r);
+          float ocean = textureGrad(tTopo, uv, dx, dy).b;
+          float rim = 1. - smoothstep(0., .42, abs(dot(n,rd)));
+          if (hit) {
+            col = magma(q,px,ocean,max(0.,dot(n,uSun))) * mix(.36,1.,Tv.r);
+            float pulse=0.;
+            for(int i=0;i<5;i++){
+              vec3 d=n-uVents[i].xyz;
+              pulse+=uVents[i].w*exp(-dot(d,d)*850.);
+            }
+            col += vec3(2.8,.62,.033)*pulse;
+            float billow = noise(qc*96.+vec3(.12,0.,-.1)*uFlow);
+            ash *= smoothstep(-.82,.75,billow+.32*noise(qc*245.-.18*uFlow));
+            col = mix(col,vec3(.054,.035,.042)+vec3(.64,.13,.018)*(pulse+.18*col.r),.75*ash);
+            alpha = 1.;
+          }
+          float haze = hit ? .26 * rim + .64 * (1.-Tv.r) : alpha;
+          col += vec3(1.05,.096,.012)*haze + air*vec3(.46,.055,.018);
+        } else {
         if (hit) {
           #define TEX(t, p) textureGrad(t, p, dx, dy)
           vec3 V = -rd, sq = uSun * uE2W;
@@ -206,6 +256,7 @@ function createSky(renderer, scene, base = '') {
         float glow = (z > 0.0 ? exp(-z * z) : inversesqrt(1.0 - 2.0 * z)) * (hit ? 0.5 : 1.0) * step(0.0, tp);
         col += uNight * AIRGLOW * vec3(0.35, 1.0, 0.45) * glow * smoothstep(0.05, -0.2, dot(pp, uSun) / rp);
         if (uAurora * uNight > 0.0) col += uNight * aurora(ro, rd, hit);
+        }
 
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -216,6 +267,7 @@ function createSky(renderer, scene, base = '') {
   }));
   globe.renderOrder = -1;
   scene.add(globe);
+  let vents = null;
 
   // ---------- sky: NASA SVS Milky Way (faint stars) behind the Yale Bright Star Catalogue ----------
   const sky = new T.Group();
@@ -439,6 +491,10 @@ function createSky(renderer, scene, base = '') {
   function update(camera, sun, jd, dt, foreground) {
     U.uSun.value.copy(sun);
     globe.rotation.y = SAT.gstime(jd); globe.updateMatrixWorld(); U.uE2W.value.setFromMatrix4(globe.matrixWorld);
+    if (U.uMolten.value) {
+      vents ??= createVolcanism(scene, renderer, U.uVents.value, UI);
+      vents.update(camera, globe.rotation.y, U.uFlow.value, !!foreground);
+    }
     sky.position.copy(camera.position);
     const eph = ephemeris(jd), pa = planets.geometry.attributes;
     eph.planets.forEach(([x, y, z, m], k) => { pa.position.setXYZ(k, x, z, -y); pa.aMag.setX(k, m); });
@@ -453,7 +509,7 @@ function createSky(renderer, scene, base = '') {
     const px = 2 * Math.tan(camera.fov * PI / 360) / ((renderer.domElement.height || 1) * camera.zoom);
     starU.uPixSr.value = px * px;
     camera.updateMatrixWorld();
-    let L = meter(camera, sun);
+    let L = U.uMolten.value ? .28 : meter(camera, sun);
     if (foreground) L = Math.sqrt((L ?? foreground.lum) ** 2 * (1 - foreground.weight) + foreground.lum ** 2 * foreground.weight);
     // Like the eye, it gets used to bright light faster than to the dark: in a time-lapse the Sun comes up in an instant.
     if (L !== null) { const to = Math.min(50, Math.max(0.5, 0.26 / L)); ev *= Math.pow(to / ev, 1 - Math.exp(-Math.min(dt, 0.5) / (to < ev ? 0.15 : 0.7))); }
@@ -480,7 +536,151 @@ function createSky(renderer, scene, base = '') {
   }
 
   return {earth: globe, update, capture, sunlight, ephemeris, UI, glare: sunC, // glare: the Sun's light as it reaches the camera
+    get eruptions() { return U.uMolten.value ? vents : null; },
+    setMolten(on, dt) {
+      if (!on && U.uMolten.value) vents?.reset();
+      U.uMolten.value = on;
+      U.uFlow.value = on ? U.uFlow.value + dt : 0;
+    },
     planetNames: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']};
+}
+
+// Fixed on the rotating Earth. Each box contains a turbulent column of lava
+// and entrained ash. Render in local units of 1000 km, on the playback clock.
+function createVolcanism(scene, renderer, vents, layer) {
+  const T=THREE,V=T.Vector3,pole=new V(0,1,0),events=[],up=new V(),right=new V(),ahead=new V();
+  let next=0, serial=0, rotation=0, seed=4841;
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  const data=new Uint8Array(64**3*4);
+  for(let i=0;i<data.length;i++) data[i]=rand()*256;
+  const field=new T.Data3DTexture(data,64,64,64);
+  field.format=T.RGBAFormat;
+  field.wrapS=field.wrapT=field.wrapR=T.RepeatWrapping;
+  field.magFilter=field.minFilter=T.LinearFilter;
+  field.needsUpdate=true;
+  const bounds=new T.BoxGeometry(1.28,1.12,1.28).translate(0,.54,0);
+  const volumes=Array.from({length:3},()=>{
+    const material=new T.ShaderMaterial({
+      defines:{MARCH_STEPS: renderer.domElement.height>600 ? 76 : 44},
+      uniforms:{field:{value:field},age:{value:0},power:{value:1},phase:{value:0}},
+      transparent:true,depthWrite:false,depthTest:false,side:T.BackSide,
+      vertexShader:`varying vec3 eye,exitPoint;
+        void main(){
+          exitPoint=position;
+          eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`precision highp sampler3D;
+        uniform sampler3D field;
+        uniform float age,power,phase;
+        varying vec3 eye,exitPoint;
+        vec3 noise3(vec3 p){return texture(field,p/64.).rgb-.5;}
+        void main(){
+          vec3 ray=normalize(exitPoint-eye);
+          vec3 a=(vec3(-.64,-.02,-.64)-eye)/ray;
+          vec3 b=(vec3(.64,1.1,.64)-eye)/ray;
+          vec3 nearSide=min(a,b);
+          float start=max(0.,max(nearSide.x,max(nearSide.y,nearSide.z)));
+          float stop=length(exitPoint-eye);
+          // Stop the integration at the surface, including for vents just over the limb.
+          vec3 centre=eye+vec3(0.,6.371,0.);
+          float proj=dot(centre,ray),disc=proj*proj-dot(centre,centre)+6.371*6.371;
+          if(disc>0. && proj<0.)stop=min(stop,-proj-sqrt(disc));
+          if(stop<=start)discard;
+          float rise=1.-exp(-age*.42);
+          float top=.58*power*rise*(1.-.87*smoothstep(7.,13.,age));
+          float tail=smoothstep(0.,.8,age)*(1.-smoothstep(10.,16.,age));
+          float stepSize=(stop-start)/float(MARCH_STEPS);
+          float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+          vec3 light=vec3(0.);
+          float trans=1.;
+          for(int i=0;i<MARCH_STEPS;i++){
+            vec3 p=eye+ray*(start+(float(i)+jitter)*stepSize);
+            float h=max(0.,p.y);
+            if(h>1.08 || length(p.xz)>.61 || trans<.015) continue;
+            vec3 uv=p*vec3(12.,7.,12.)+vec3(phase,-age*.77,phase*.4);
+            vec3 eddy=noise3(uv);
+            vec3 fold=noise3(uv*2.26+eddy*1.5+age*.07);
+            vec3 fine=noise3(uv*5.63+fold*1.7);
+            vec3 f=eddy+.68*fold+.39*fine+.19*noise3(uv*14.+fine);
+            // Broader, wind-sheared ash head with a hot, incandescent underside.
+            vec2 centreline=vec2(.29*h*h+.056*sin(h*11.-age*.65)*smoothstep(0.,.25,h),.09*h);
+            vec2 d=p.xz-centreline;
+            float z=h/(.045+top);
+            float cap=min(.61,.045+age*.085)*power;
+            float billow=length(vec3(d.x-.11*h,(h-cap)*1.36,d.y));
+            float density=max(.11+.11*h-length(d),.13+.21*cap-billow)+.27*f.x;
+            float smoke=smoothstep(-.022,.085,density)*tail*(1.-smoothstep(.46,.61,length(p.xz)));
+            smoke*=1.-smoothstep(cap+.095,cap+.27,h);
+            // Hot material rises in thick folded sheets and splits into thinner strands.
+            vec2 core=d+(.09+.19*h)*f.yz;
+            float w=.078*(1.-.8*min(z,1.))+.071*exp(-h*24.);
+            float strands=min(length(core),length(core+vec2(.06+.34*h,.035))+.034);
+            float filament=strands-w+.12*f.x;
+            float melt=(1.-smoothstep(-.018,.018,filament))*(1.-smoothstep(.58,1.08,z+.41*f.z));
+            melt*=1.-smoothstep(.12,.235,length(d));
+            melt*=1.-smoothstep(8.,12.,age);
+            float heat=clamp(.68-.39*z+1.35*f.y-.34*f.x,0.,1.);
+            vec3 lava=vec3(2.2,.11,.004)*heat+vec3(3.,1.54,.065)*pow(heat,4.);
+            float backlight=exp(-max(filament,0.)*19.-h*4.)*(.46+heat)*(1.-smoothstep(8.,13.,age));
+            vec3 ash=vec3(.079,.068,.067)*max(.045,.39+1.6*f.z)+vec3(.99,.125,.008)*backlight;
+            float soot=smoke*(12.+22.*h), fire=melt*59.;
+            float absorb=1.-exp(-(soot+fire)*stepSize);
+            light+=trans*absorb*mix(ash,lava,fire/(.001+fire+soot));
+            trans*=1.-absorb;
+          }
+          if(trans>.998)discard;
+          gl_FragColor=vec4(light/(1.-trans),1.-trans);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    const box=new T.Mesh(bounds,material);
+    box.layers.set(layer); box.visible=false; box.scale.setScalar(1/6.371);
+    scene.add(box);
+    return box;
+  });
+  const basis=new T.Matrix4();
+  function spawn(camera,t,ride) {
+    const i=serial++,sign=i%2?1:-1;
+    up.copy(camera.position).normalize();
+    camera.getWorldDirection(ahead);
+    right.crossVectors(ahead,up);
+    if(right.lengthSq()<.001) right.set(1,0,0).applyQuaternion(camera.quaternion);
+    right.normalize(); ahead.crossVectors(up,right);
+    const horizon=Math.acos(1/Math.max(1.001,camera.position.length()));
+    const angle=ride?horizon*(.76+.14*rand()):.65;
+    const bearing=sign*(.29+.115*rand())*Math.min(1,camera.aspect);
+    const normal=up.clone().multiplyScalar(Math.cos(angle))
+      .addScaledVector(ahead,Math.cos(bearing)*Math.sin(angle))
+      .addScaledVector(right,Math.sin(bearing)*Math.sin(angle));
+    const side=right.clone().addScaledVector(normal,-normal.dot(right)).normalize();
+    events.push({normal,side,wind:new V().crossVectors(side,normal),start:t,sign,
+      power:i===0?1:.68+.32*rand(),phase:rand()*57,age:0,burst:0,box:volumes[i%3]});
+    next=t+7+2*rand();
+  }
+  function update(camera,yaw,t,ride){
+    for(const e of events) for(const axis of [e.normal,e.side,e.wind]) axis.applyAxisAngle(pole,yaw-rotation);
+    rotation=yaw;
+    while(events.length && t-events[0].start>16) events.shift().box.visible=false;
+    if(t>=next && t>0) spawn(camera,t,ride);
+    for(const v of vents) v.w=0;
+    events.forEach((e,i)=>{
+      const age=e.age=t-e.start;
+      e.burst=e.power*(1-Math.exp(-age*1.6))*Math.exp(-age*.19)*(.94+.13*Math.sin(2.4*age));
+      vents[i].set(e.normal.x,e.normal.y,e.normal.z,e.burst);
+      const box=e.box, u=box.material.uniforms;
+      box.position.copy(e.normal);
+      box.quaternion.setFromRotationMatrix(basis.makeBasis(e.side,e.normal,e.wind));
+      u.age.value=age; u.power.value=e.power; u.phase.value=e.phase;
+      box.visible=true;
+    });
+  }
+  return {events,update,reset(){
+    events.length=0; next=serial=0;
+    for(const box of volumes) box.visible=false;
+    for(const v of vents) v.w=0;
+  }};
 }
 
 // ---------- the camera ----------

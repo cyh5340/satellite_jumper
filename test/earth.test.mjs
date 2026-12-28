@@ -1,10 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as T from 'three';
 
 // The air column toward the Sun (Chapman function) that colours and eclipses sunlight in earth.js,
 // against direct numerical integration. The shader uses the same formulas.
 const src = readFileSync(new URL('../earth.js', import.meta.url), 'utf8');
+test('lava plumes grow slowly, track Earth rotation, reuse volumes and clear on exit', () => {
+  const make = new Function('THREE', src.match(/function createVolcanism\([\s\S]*?\n\}/)[0] + '\nreturn createVolcanism;')(T);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 16/9, .0004, 60);
+  camera.position.set(0, 1.09, 0);
+  const vents = Array.from({length: 5}, () => new T.Vector4());
+  const world = make(scene, {domElement: {height: 720}}, vents, 1);
+  world.update(camera, 0, 0, true);
+  assert.equal(world.events.length, 0);
+  world.update(camera, 0, .01, true);
+  const start = world.events[0].normal.clone();
+  world.update(camera, 0, .44, true);
+  const first = world.events[0].box;
+  assert.ok(vents[0].w > 0 && first.visible);
+  assert.equal(first.material.uniforms.age.value, .43);
+  camera.rotateY(1);
+  world.update(camera, .1, 1.1, true);
+  assert.ok(world.events[0].normal.distanceTo(start.applyAxisAngle(new T.Vector3(0,1,0), .1)) < 1e-8);
+  world.update(camera, .1, 6, true);
+  assert.equal(world.events.length, 1);
+  assert.ok(first.visible && first.material.uniforms.age.value > 5);
+  for (let t = 7; t < 50; t += .25) {
+    world.update(camera, .1, t, true);
+    assert.ok(world.events.length > 0 && world.events.length <= vents.length);
+    assert.equal(scene.children.filter(c => c.visible).length, world.events.length);
+  }
+  world.reset();
+  assert.equal(world.events.length, 0);
+  assert.ok(vents.every(v => v.w === 0));
+  assert.ok(scene.children.every(c => !c.visible));
+});
 const chUp = src.match(/const chUp = \(x, mu\) => \{.*?\};/)[0];
 const fn = src.match(/function column\(r, mu, H\) \{[\s\S]*?\n {2}\}/)[0];
 const column = new Function('PI', `${chUp}\n${fn}\nreturn column;`)(Math.PI);
