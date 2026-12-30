@@ -16,7 +16,8 @@ const assets = new Map([
   ['suit.js', 'text/javascript'],
   ['data/bsc5.bin', 'application/octet-stream'],
   ...['day-jul','day-dec','night','clouds','topo'].map(kind => [`img/earth-${kind}.jpg`, 'image/jpeg']),
-  ['img/sky-milkyway.jpg', 'image/jpeg']
+  ['img/sky-milkyway.jpg', 'image/jpeg'],
+  ['img/jump.mp4', 'video/mp4']
 ]);
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0];

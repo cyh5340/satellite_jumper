@@ -158,7 +158,8 @@ summary{cursor:pointer;color:var(--accent)}
 <svg id="path" aria-hidden="true" hidden><polyline/></svg>
 <div class="aim" id="aimT" hidden></div><div class="aim" id="aimV" hidden></div><div class="aim" id="aimA" hidden><i>➤</i><b class="num"></b></div>
 <div id="pass" role="group" aria-label="Space junk" hidden><b id="passT"></b><span id="passP"></span><div><button class="btn hot" id="passGo"></button><button class="btn" id="passSim"></button></div></div>
-<svg id="coach" viewBox="-29 -29 58 58" aria-hidden="true" hidden><circle r="22"/><use href="#hand"/></svg>
+<svg id="coach" viewBox="-29 -29 58 58" aria-hidden="true" hidden><symbol id="hand" viewBox="0 0 40 48" width="40" height="48" x="-12" y="-3" overflow="visible"><path d="M9 6a4 4 0 0 1 8 0v15l3-1c3-1 5 0 6 2 3-1 5 0 6 2 3 0 4 2 4 5v7c0 7-5 11-12 11-6 0-9-2-12-7L4 29c-2-4 2-7 5-4z" fill="#fff" stroke="#0a1730" stroke-width="2" stroke-linejoin="round"/></symbol><circle r="22"/><use href="#hand"/></svg>
+<button id="modeTag" hidden></button>
 <div id="flash"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <details id="facts" hidden><summary>In real life</summary><b id="factT"></b><p id="factP"></p><button id="factNext" type="button">Next fact</button></details>
@@ -214,9 +215,21 @@ summary{cursor:pointer;color:var(--accent)}
 #cardStart .kicker{font:600 clamp(10px,.82vw,15px) monospace;color:#b7cfdf;letter-spacing:.15em}
 .kicker::before{content:"";display:inline-block;background:#ff5722;width:26px;height:4px;vertical-align:middle;margin-right:12px}
 #launch[hidden]{display:none}
+#goRow{position:sticky;bottom:0;z-index:1;margin:10px -24px -24px;padding:12px 24px calc(12px + env(safe-area-inset-bottom));background:#04101f;border-top:1px solid #869db34a;border-radius:0 0 12px 12px} /* in view however long the page is */
 #launch,#go{background:#fe5724;border:0;border-radius:4px;color:white;font:800 15px Arial;letter-spacing:.08em;text-transform:uppercase;padding:0 23px}
 #launch:after{content:"→";font-size:24px;margin-left:32px}
 #launch:hover,#go:hover{background:#ff7139}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.mode{display:grid;align-content:start;gap:4px;padding:12px 14px;text-align:left;color:white;background:#0b2541;border:2px solid transparent;border-radius:12px;opacity:.7}
+.mode b{font-size:17px;line-height:1.2}
+.mode span{font-size:13px;line-height:1.35;color:#c6d7eb}
+.mode.hotFloor{background:#b93411}.mode.hotFloor span{color:#ffe9e0}
+.mode:hover,.mode[aria-pressed=true]{opacity:1}
+.mode[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,193,77,.2)}
+.pick:disabled{opacity:.45;cursor:default}#setup .picks{margin:0 0 14px;flex-wrap:nowrap}#setup .pick{flex:1;min-height:52px;padding:6px}#setup .pick b{font-size:15px}
+#modeTag{position:fixed;z-index:3;left:0;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;min-width:44px;padding:14px 10px;border:1px solid #ff8a66;border-right:0;border-radius:12px 0 0 12px;background:#b93411e6;color:white;font-weight:700;font-size:14px}
+#modeTag[hidden]{display:none}
+.lava #modeTag{background:#0b2541e6;border-color:#5ebdfd88}
 #about{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:5vw;background:transparent;border:0;color:#c6d7eb;padding:0;min-height:44px;font:600 14px Inter,sans-serif;cursor:pointer;text-shadow:0 1px 4px #000}
 #about:hover,#about:focus-visible{color:white;text-decoration:underline;text-underline-offset:4px}
 #launch[hidden]+#about{display:none}
@@ -237,8 +250,12 @@ summary{cursor:pointer;color:var(--accent)}
   #cardStart:has(#setup:not([hidden])){width:100%}
 }
 #cardStart:has(#setup:not([hidden])){margin-block:auto}
-#guideDialog,#credits{width:min(420px,94vw);color:var(--ink);background:#061125;border:1px solid var(--line);border-radius:16px;text-align:center}
-#guideDialog::backdrop,#credits::backdrop{background:#020714bf}
+#screen:has(#setup:not([hidden])){padding-bottom:0} /* so that #goRow sticks to the very bottom */
+#guideDialog,#credits,#modeDialog{width:min(420px,94vw);color:var(--ink);background:#061125;border:1px solid var(--line);border-radius:16px;text-align:center}
+#guideDialog::backdrop,#credits::backdrop,#modeDialog::backdrop{background:#020714bf}
+#modeDialog{padding:24px}
+#modeDialog h2{font-size:22px;line-height:1.25;margin:0;outline:none}
+#modeDialog p{margin:12px 0 0;color:#c6d7eb;white-space:pre-line}
 #credits{padding:24px;text-align:left;line-height:1.55;font-size:14px}
 #credits h2{font-size:22px;margin:0}
 #credits p{color:var(--mute)}
@@ -247,25 +264,13 @@ summary{cursor:pointer;color:var(--accent)}
 #guide{background:#071a30;border:1px solid #89caff44;border-radius:12px;padding:14px;text-align:left;font-size:14px;line-height:1.4;margin-bottom:14px}
 #guide h2{position:absolute;opacity:0}
 #guide small{display:block;text-align:center;color:var(--mute);font-size:14px;margin:2px 0 8px}
-#guide svg{display:block;width:100%;border-radius:8px}
+#guide video{display:block;width:100%;aspect-ratio:3/2;border-radius:8px;background:#02060f}
 #guide ol{display:grid;list-style:none;padding:0;margin:10px 0 0;text-align:center;font:800 20px/1.3 system-ui}
-#guide li{grid-area:1/1;opacity:0;animation:cap 10s infinite}
-#guide li:nth-child(2){animation-delay:2.5s}#guide li:nth-child(3){animation-delay:5s}#guide li:nth-child(4){animation-delay:7.5s}
+#guide:not(.on) ol{font-size:15px} /* all the steps, if the clip does not play */
+#guide.on li{grid-area:1/1;visibility:hidden}#guide.on li.now{visibility:visible}
+@media(min-aspect-ratio: 92/100){#setup #guide{position:fixed;z-index:1;top:max(20px,5vh);right:1.5vw;width:min(24vw,380px);margin:0;padding:12px}} /* beside the astronaut */
 #guide label{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
 #guide input{accent-color:var(--accent);width:18px;height:18px;margin:0}
-/* The scene: a quarter of the time each for picking, aiming, flying and hanging on. */
-#guide g{animation:10s infinite;transform-box:view-box;transform-origin:0 0}
-#guide .gRing{animation-name:gRing;stroke:var(--go);stroke-width:2.5;fill:transparent}
-#guide .gDot{animation-name:gDot}#guide .gHand{animation-name:gHand}#guide .gMe{animation-name:gMe}
-#guide .gGo{animation-name:gGo}#guide .gStop{animation-name:gStop}#guide .gPress{animation-name:gPress}
-@keyframes cap{0%,23%{opacity:1}25%,98%{opacity:0}}
-@keyframes gRing{0%,11%{stroke:var(--go);stroke-dasharray:none}14%,42%{stroke:#ff8a66;stroke-dasharray:6 5;fill:transparent}44%,70%{stroke:var(--go);stroke-dasharray:none;fill:#5dffa040;opacity:1}75%,100%{opacity:0}}
-@keyframes gDot{0%,21%{transform:translate(140px,72px);opacity:0}25%,28%{transform:translate(140px,72px);opacity:1}43%,68%{transform:translate(252px,46px);opacity:1}73%,100%{transform:translate(252px,46px);opacity:0}}
-@keyframes gHand{0%{transform:translate(300px,150px)}9%{transform:translate(252px,46px)}11%{transform:translate(252px,46px) scale(.8)}14%{transform:translate(252px,46px)}23%{transform:translate(140px,72px)}26%{transform:translate(140px,72px) scale(.8)}43%,47%{transform:translate(252px,46px) scale(.8)}53%,72%{transform:translate(176px,118px) scale(.8);opacity:1}76%{transform:translate(176px,118px);opacity:0}99%{transform:translate(300px,150px);opacity:0}}
-@keyframes gPress{0%,52%{transform:translate(176px,118px) scale(.2);opacity:0}54%{opacity:1}60%{transform:translate(176px,118px) scale(1.2);opacity:.6}66%{transform:translate(176px,118px) scale(.8);opacity:1}72%{transform:translate(176px,118px) scale(1.2);opacity:.6}75%,100%{transform:translate(176px,118px);opacity:0}}
-@keyframes gMe{0%,50%{transform:translate(62px,92px)}54%{transform:translate(66px,88px) rotate(60deg)}62%{transform:translate(110px,76px) rotate(74deg)}72%{transform:translate(222px,48px) rotate(74deg)}78%,100%{transform:translate(238px,34px) rotate(8deg)}}
-@keyframes gGo{0%,53%{opacity:0}55%,61%{opacity:1}63%,100%{opacity:0}}
-@keyframes gStop{0%,65%{opacity:0}67%,71%{opacity:1}73%,100%{opacity:0}}
 /* The same hand, over the live game: what to do now. */
 #coach{position:fixed;z-index:4;left:0;top:0;width:58px;height:58px;pointer-events:none;overflow:visible;filter:drop-shadow(0 2px 5px #000c)}
 #coach[hidden]{display:none}
@@ -277,7 +282,7 @@ summary{cursor:pointer;color:var(--accent)}
 @keyframes wave{0%,45%{transform:scale(.2);opacity:1}100%{transform:scale(1.5);opacity:0}}
 @keyframes squeeze{from{transform:scale(.7)}to{transform:scale(1.15)}}
 @keyframes drag{0%{translate:0 0;opacity:0}15%{translate:0 0;opacity:1}75%{translate:var(--dx) var(--dy);opacity:1}100%{translate:var(--dx) var(--dy);opacity:0}}
-@media(prefers-reduced-motion:reduce){#guide li,#guide g,#coach,#coach *{animation:none!important}#guide li{grid-area:auto;opacity:1;font-size:15px}#guide .gHand{transform:translate(176px,118px)}#guide .gPress,#guide .gStop{display:none}#guide .gDot{transform:translate(252px,46px)}#guide .gMe{transform:translate(120px,74px) rotate(74deg)}}
+@media(prefers-reduced-motion:reduce){#coach,#coach *{animation:none!important}}
 #handBtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#05182c}
 #me{margin:14px 0;border:1px solid #5ebdfd88;background:#0b2541;border-radius:12px}
 #me summary{display:flex;align-items:center;gap:12px;text-align:left;list-style:none;color:white;padding:12px;font-size:15px;font-weight:700}
@@ -295,6 +300,11 @@ summary{cursor:pointer;color:var(--accent)}
 #bottom #burn.active{background:var(--go)}
 </style>
 <dialog id="guideDialog" aria-labelledby="guideTitle"><form method="dialog"><button class="btn hot">Back to game</button></form></dialog>
+<dialog id="modeDialog" aria-labelledby="modeTitle" aria-describedby="modeText">
+  <h2 id="modeTitle" tabindex="-1" autofocus></h2> <!-- has the focus, so that a Space still held from flying presses no button -->
+  <p id="modeText"></p>
+  <form method="dialog" class="row"><button class="btn">Keep wandering</button><button class="btn hot" id="modeGo" value="lava"></button></form>
+</dialog>
 <dialog id="credits" aria-labelledby="creditsTitle">
   <h2 id="creditsTitle">About &amp; Credits</h2>
   <p>Satellite Jumper estimates satellite positions from published orbital data. You can jump up to <span id="reachTxt">800 km</span> in low orbit and Floor Is Lava, or <span id="highReach"></span> in high orbit.</p>
@@ -309,28 +319,15 @@ summary{cursor:pointer;color:var(--accent)}
     <button id="launch" class="btn big">Play</button>
     <button id="about" type="button" aria-haspopup="dialog" aria-controls="credits">About &amp; Credits</button>
     <div id="setup" hidden>
+    <div id="modes" role="group" aria-label="Choose a mode">
+      <button class="mode" data-orbit="low"><b>Wandering</b><span>No clock. Low or high orbit.</span></button>
+      <button class="mode hotFloor" data-orbit="lava"><b>Floor Is Lava</b><span><strong>Low orbit only.</strong> 15 seconds to leave each satellite.</span></button>
+    </div>
+    <div class="picks" id="picks" role="group" aria-label="Choose an orbit"></div>
     <section id="guide">
       <h2 id="guideTitle">How to play</h2>
-      <svg viewBox="0 0 320 156" aria-hidden="true">
-        <defs>
-          <symbol id="hand" viewBox="0 0 40 48" width="40" height="48" x="-12" y="-3" overflow="visible"><path d="M9 6a4 4 0 0 1 8 0v15l3-1c3-1 5 0 6 2 3-1 5 0 6 2 3 0 4 2 4 5v7c0 7-5 11-12 11-6 0-9-2-12-7L4 29c-2-4 2-7 5-4z" fill="#fff" stroke="#0a1730" stroke-width="2" stroke-linejoin="round"/></symbol>
-          <symbol id="gSat" overflow="visible"><path d="M-46-6h30V6h-30zM16-6h30V6H16z" fill="#23407c" stroke="#8fb4ff"/><path d="M-36-6V6M-26-6V6M26-6V6M36-6V6M-16 0h32" stroke="#8fb4ff"/><path d="M-11-8h22V9h-22z" fill="#c8a24a" stroke="#ffe3a0"/><path d="M-9-11h18" stroke="#ff7a3c" stroke-width="3" stroke-linecap="round"/></symbol>
-          <radialGradient id="gFire"><stop stop-color="#fff"/><stop offset=".4" stop-color="#8fd6ff"/><stop offset="1" stop-color="#2f8cff00"/></radialGradient>
-        </defs>
-        <path d="M0 0h320v156H0z" fill="#02060f"/>
-        <path d="M30 22h.1M88 40h.1M120 14h.1M172 28h.1M206 92h.1M296 84h.1M290 12h.1M20 60h.1M112 104h.1" stroke="#dce9ff" stroke-width="1.6" stroke-linecap="round"/>
-        <ellipse cx="160" cy="330" rx="330" ry="196" fill="#17529b" stroke="#7fd0ff" stroke-width="2"/>
-        <use href="#gSat" x="62" y="122"/><use href="#gSat" x="252" y="60"/>
-        <g class="gMe">
-          <g class="gGo"><ellipse cy="33" rx="6" ry="17" fill="url(#gFire)"/></g><g class="gStop"><ellipse cx="-9" cy="-25" rx="4" ry="12" fill="url(#gFire)"/><ellipse cx="9" cy="-25" rx="4" ry="12" fill="url(#gFire)"/></g>
-          <path d="M-4 7-5 20M4 7l1 13M-7-7l-6 11M7-7l6 11" stroke="#f1f1ea" stroke-width="6" stroke-linecap="round"/><rect x="-8" y="-11" width="16" height="20" rx="4" fill="#fff"/><rect x="-6" y="-9" width="12" height="14" rx="2" fill="#31405c"/><path d="M-8-10H8" stroke="#ff5722" stroke-width="2.5"/><circle cy="-17" r="7.5" fill="#fff"/><path d="M-5-19a6 6 0 0 1 10 0" fill="none" stroke="#c3cddd" stroke-width="2"/>
-        </g>
-        <g class="gRing"><circle cx="252" cy="46" r="26"/></g>
-        <g class="gDot"><circle r="8" fill="none" stroke="#ffc14d" stroke-width="2.5"/><circle r="2.5" fill="#ffc14d"/></g>
-        <g class="gPress"><circle r="20" fill="none" stroke="#ffc14d" stroke-width="3"/></g>
-        <g class="gHand"><use href="#hand"/></g>
-      </svg>
-      <ol><li>Pick a green ring</li><li>Drag onto it</li><li>Hold to fly</li><li>Hooked on: refuel</li></ol>
+      <video muted loop playsinline preload="none" aria-label="A jump in the game, step by step"></video>
+      <ol><li data-at="0">Tap a green ring</li><li data-at="1.73">Drag onto it</li><li data-at="3.87">Hold to fly</li><li data-at="8.27">Hold to brake</li><li data-at="12.47">Hooked on: refuel</li></ol>
       <small>Or hold the sky and fly anywhere</small>
       <label><input type="checkbox" id="showTips"> Show me as I play</label>
     </section>
@@ -347,10 +344,9 @@ summary{cursor:pointer;color:var(--accent)}
     <p><label>Public callsign <input id="callsign" maxlength="16" pattern="[A-Za-z0-9_\-]{1,16}" required autocomplete="off" title="Use letters, numbers, underscores or hyphens"></label></p>
     <p><label>Suit <input type="color" id="suit" value="#eae9e1" title="Real suits are white: it reflects sunlight and keeps the astronaut cool"></label> <label>Lights <select id="deco"><option value="">None</option><option value="string">String lights</option><option value="tree">Christmas tree</option><option value="neon-blue">Neon blue</option><option value="neon-pink">Neon pink</option><option value="neon-green">Neon green</option></select></label></p>
     </details>
-    <div class="picks" id="picks" role="group" aria-label="Choose an orbit"></div>
     <p id="dest" aria-live="polite"></p>
-    <button class="btn hot big" id="go" disabled>Loading orbits…</button>
-    <button class="btn" id="back">Back</button>
+    <div id="goRow"><button class="btn hot big" id="go" disabled>Loading orbits…</button>
+    <button class="btn" id="back">Back</button></div>
     </div>
   </div>
 </div>
@@ -382,8 +378,9 @@ const ORBITS = {
   low: {name: 'Low orbit', alt: 'up to 2,000 km', reach: 800, fit: 1.2, lift: 0, start: s => s.n > 11.25 && s.cat !== CAT_KEYS.indexOf('junk')},
   geo: {name: 'High orbit', alt: 'geostationary', reach: 4000, fit: 7, lift: 0.5, start: GEO, linked: true}
 };
+// The two modes: Wandering, in either orbit, and Floor Is Lava, in low orbit against the clock.
 // Each launch escapes one simulated collision. Only this run loses access to the wrecks.
-ORBITS.lava = {...ORBITS.low, name: 'Floor Is Lava', alt: 'Outrun the lava', lava: true};
+ORBITS.lava = {...ORBITS.low, lava: true};
 const lava = () => !!ORBITS[orbitKey].lava;
 // Fuel is counted as the speed the jetpack can still add, km/s, as real spacecraft do; tripCost (flight.js) says what a
 // hop takes. TANK covers any hop along the geostationary belt; head-on ones in low orbit stay out of reach.
@@ -971,9 +968,24 @@ $('#showTips').onchange = e => {
 };
 $('#tutBtn').onclick = () => {
   guideDialog.prepend($('#guide'));
-  guideDialog.showModal();
+  guideDialog.showModal(); playClip();
 };
-guideDialog.onclose = () => $('#setup').prepend($('#guide'));
+guideDialog.onclose = () => { clip.pause(); $('#picks').after($('#guide')); };
+// A jump recorded from the game itself, cut and sped up. Its captions are the list under it: data-at is when each starts, s.
+const clip = $('#guide video'), steps = [...document.querySelectorAll('#guide li')];
+clip.muted = true;
+clip.onplaying = clip.ontimeupdate = () => {
+  $('#guide').classList.add('on');
+  const now = steps.findLast(li => clip.currentTime >= +li.dataset.at); for (const li of steps) li.classList.toggle('now', li === now);
+};
+async function playClip() {
+  if (!clip.src) try { // whole, as Safari plays a video only from a server that sends parts of it on request
+    const r = await fetch('img/jump.mp4'); if (!r.ok) throw r.status;
+    const b = await r.blob(); if (!clip.src) clip.src = URL.createObjectURL(b);
+  } catch (e) { return console.warn('No jump clip', e); }
+  if (calm.matches) clip.controls = true;
+  else if (clip.getClientRects().length) clip.play().catch(() => { clip.controls = true; });
+}
 
 let dotAt = [0, 0], ringAt = [0, 0]; // px: where your aim is on the screen, and which way the circle is
 function nextHint() { // what to do now, in a few words; the hand's gesture; the button it is about
@@ -1167,11 +1179,47 @@ function rescue(fell) {
   startOver(fell ? 'You fell into the atmosphere: a spacesuit has no heat shield.' : lava() ? 'Out of fuel.' : 'Rescued.');
 }
 function startOver(why) {
-  const orbit = ORBITS[orbitKey], ms = simNow(), tr = tRel(ms), score = jumps, record = score > best; aiming = null; trail.visible = false; used.clear();
-  if (lava() && record) best = score;
-  plat = nearestSat(orbit, linkedGroup(orbit, tr), ms, PP.toArray())[0]; fuel = TANK; jumps = 0; tStart = performance.now(); $('#jumps').textContent = '0'; $('#jumpsWord').textContent = 'jumps'; board();
+  const orbit = ORBITS[orbitKey], ms = simNow(), tr = tRel(ms), score = jumps, record = score > best, lost = lava(); aiming = null; trail.visible = false;
+  if (lost && record) best = score;
+  plat = nearestSat(orbit, linkedGroup(orbit, tr), ms, PP.toArray())[0]; newRun(lost ? 'low' : orbitKey);
   presence.publish(); updateReach(tr);
-  toast(lava() ? `${why} You escaped ${score} satellite${score === 1 ? '' : 's'}${record ? ', your best so far' : `, your best is ${best}`}. Again, with a full tank.` : `${why} You start over on ${sats[plat].name}, the nearest satellite, with a full tank.`, 5200);
+  if (lost) askLava(why, `You escaped ${score} satellite${score === 1 ? '' : 's'}${record ? ', your best so far' : `. Your best is ${best}`}.\n\nYou are now in Wandering mode: no lava, no clock, a full tank.`, 'Try again');
+  else toast(`${why} You start over on ${sats[plat].name}, the nearest satellite, with a full tank.`, 5200);
+}
+// ---------- modes ----------
+// A run lost to the lava goes on as Wandering. In low orbit you can change over whenever you are at a satellite, with the
+// tag at the left edge. It is there once you know of the lava: you have played it, or were asked after ASK_AT jumps.
+const ASK_AT = 3;
+let knowsLava = false;
+function newRun(key, P) { // from satellite plat, with a full tank; P: floating as you are
+  orbitKey = key; if (lava()) knowsLava = true;
+  used.clear(); passes = []; scan = null; scanFrom = -1; skipTo = 0;
+  fuel = TANK; jumps = 0; tStart = performance.now(); $('#jumps').textContent = '0'; $('#jumpsWord').textContent = 'jumps';
+  document.body.classList.toggle('lava', lava()); board(P);
+}
+const canSwitch = () => phase === 'play' && orbitKey !== 'geo' && !flight && !aiming && !hit && !!perch && !(lava() && stay <= 0);
+function switchMode(key) {
+  if (!canSwitch() || key === orbitKey) return;
+  if (lava()) best = Math.max(best, jumps);
+  newRun(key, perch); updateReach(tRel(simNow()));
+  toast(lava() ? LAVA_RULES : 'Wandering: no lava, no clock.', lava() ? 5000 : 2400);
+}
+const LAVA_RULES = `Lava rising. Launch within ${STAY} seconds at each stop. Destroyed satellites are off limits.`;
+const modeDialog = $('#modeDialog');
+function askLava(title, text, go) {
+  $('#modeTitle').textContent = title; $('#modeText').textContent = text; $('#modeGo').textContent = go;
+  modeDialog.returnValue = ''; if (!modeDialog.open) modeDialog.showModal();
+}
+modeDialog.onclose = () => { if (modeDialog.returnValue) switchMode(modeDialog.returnValue); };
+$('#modeTag').onclick = () => switchMode(lava() ? 'low' : 'lava');
+function showMode() { // ten times a second
+  if (!knowsLava && canSwitch() && jumps >= ASK_AT && tick > settledAt && perch.hook() && !skipTo && !pressing() && !document.querySelector('dialog[open]')) {
+    knowsLava = true;
+    askLava('Try Floor Is Lava?', `${STAY} seconds to leave each satellite, and no going back to one.\n\nThe tag on the left switches modes anytime.`, 'Enter the lava');
+  }
+  const tag = $('#modeTag'), text = lava() ? '⇄ Wandering' : '⇄ Floor Is Lava';
+  tag.hidden = !knowsLava || !canSwitch();
+  if (tag.textContent !== text) { tag.textContent = text; tag.title = `Switch to ${text.slice(2)} mode`; }
 }
 const stranded = () => flight ? flight.sim.out && !flight.near?.held : loose() && fuel <= 0 && !lava();
 $('#rescue').onclick = () => { if (stranded()) rescue(); };
@@ -1188,8 +1236,10 @@ $('#factNext').onclick = nextFact;
 // ---------- flow ----------
 function show(card) { $('#screen').hidden = !card; $('#hud').hidden = $('#bottom').hidden = $('#facts').hidden = !!card; }
 function renderPicks() {
-  $('#picks').innerHTML = Object.entries(ORBITS).map(([key, o]) => {
-    return `<button class="pick" data-orbit="${key}" aria-pressed="${key === orbitKey}"><b>${o.name}</b><span>${o.alt}</span></button>`;
+  for (const b of document.querySelectorAll('.mode')) b.setAttribute('aria-pressed', !!ORBITS[b.dataset.orbit].lava === lava());
+  $('#picks').innerHTML = Object.entries(ORBITS).filter(([, o]) => !o.lava).map(([key, o]) => {
+    const off = lava() && key === 'geo'; // the lava only reaches low orbit
+    return `<button class="pick" data-orbit="${key}" aria-pressed="${key === orbitKey || lava() && !off}"${off ? ' disabled' : ''}><b>${o.name}</b><span>${off ? 'no lava here' : o.alt}</span></button>`;
   }).join('');
 }
 $('#about').onclick = () => {
@@ -1197,7 +1247,7 @@ $('#about').onclick = () => {
   $('#highReach').textContent = ORBITS.geo.reach.toLocaleString() + ' km';
   $('#credits').showModal();
 };
-$('#picks').addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b) return; orbitKey = b.dataset.orbit; renderPicks(); showDest(); });
+$('#picks').addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b || lava()) return; orbitKey = b.dataset.orbit; renderPicks(); showDest(); });
 
 // ---------- where you are ----------
 // Your location never leaves this device: it is kept in this browser (shared with the tracker page) and only used
@@ -1270,7 +1320,7 @@ function nearestSat(orbit, group, ms, from = home(ms)) { // where you start: [in
 function showDest() {
   destAt = performance.now();
   if (!ready) return;
-  const go = $('#go'); go.disabled = !loc; go.textContent = loc ? 'Join orbit' : 'Set your location first';
+  const go = $('#go'); go.disabled = !loc; go.textContent = !loc ? 'Set your location first' : lava() ? 'Enter the lava' : 'Start wandering';
   let t = '';
   if (loc) { const o = ORBITS[orbitKey], ms = simNow(), [i, d] = nearestSat(o, linkedGroup(o, tRel(ms)), ms); if (i >= 0) t = `You start on ${sats[i].name}, the one nearest you now, ${fmtKm(d)} km away`; }
   $('#dest').textContent = t;
@@ -1286,18 +1336,18 @@ function start() {
   const ms = simNow(), tr = tRel(ms);
   plat = nearestSat(orbit, linkedGroup(orbit, tr), ms)[0]; if (plat < 0) return;
   sats.forEach((s, i) => { if (s.cat === CAT_KEYS.indexOf('stations') && i !== plat) BASE[i] = 4; }); // a station is many objects in one spot
-  phase = 'play'; flight = null; hop = null; jumps = 0; fuel = TANK; tStart = performance.now(); used.clear(); board(); document.body.classList.toggle('lava', lava());
-  $('#jumps').textContent = '0';
+  clip.pause(); phase = 'play'; flight = null; hop = null; newRun(orbitKey);
   player.visible = true;
   posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
   fwdS.copy(PV).normalize(); upS.copy(PP).normalize();
   updateReach(tr); setMode(pref, true); show(null); presence.join(); factN = 0; nextFact();
-  if (lava()) toast(`Lava rising. Launch within ${STAY} seconds at each stop. Destroyed satellites are off limits.`, 5000); else if (!tutorial) toast(`You're on ${sats[plat].name}, the satellite nearest you`, 3200);
+  if (lava()) toast(LAVA_RULES, 5000); else if (!tutorial) toast(`You're on ${sats[plat].name}, the satellite nearest you`, 3200);
 }
 function setup(open) {
   $('#setup').hidden = !open;
   $('#launch').hidden = open;
-  if (!open) return;
+  if (!open) return clip.pause();
+  playClip();
   if (loc) showLoc('It stays on this device.');
   else {
     showLoc('Finding you…');
@@ -1305,6 +1355,7 @@ function setup(open) {
   }
   showDest();
 }
+for (const b of document.querySelectorAll('.mode')) b.onclick = () => { orbitKey = b.dataset.orbit; renderPicks(); showDest(); };
 $('#launch').onclick = () => setup(true);
 $('#back').onclick = () => setup(false);
 $('#go').addEventListener('click', start);
@@ -1432,7 +1483,7 @@ function pin(el, x, y, z) { // to the screen edge, its arrow (first child) point
   const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
   const sx = (0.5 + Math.cos(ang) * k * 0.5) * VW, sy = (0.5 + Math.sin(ang) * k * 0.5) * VH;
   el.firstChild.style.display = ''; el.firstChild.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 8 - el.dataset.w, Math.max(8, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(flight ? (VW > 700 ? 100 : 166) : VW > 600 ? (Math.abs(sx - VW / 2) < 280 || sx > VW - 460 ? 142 : 70) : 230, sy - 12)))}px)`; // clear of the facts button at the top right
+  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 8 - el.dataset.w, Math.max(flight ? 8 : 56, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(flight ? (VW > 700 ? 100 : 166) : VW > 600 ? (Math.abs(sx - VW / 2) < 280 || sx > VW - 460 ? 142 : 70) : 230, sy - 12)))}px)`; // clear of the facts button at the top right
 }
 function place(el, x, y, z, dy, dx, through) { // through: label it even behind the Earth
   const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < VW + 40 && sp[1] > -20 && sp[1] < VH + 20;
@@ -1728,7 +1779,7 @@ function frame(now) {
   navigation();
   audio.update(flight,Math.hypot(...now3.push),Math.hypot(...(perch?.trim || (flight ? body3.trim : [0]))),
     !!perch?.hook(),flight ? body3.j : perch?.body.j,flight?.near || perch?.at);
-  if (now - passAt > 100) { passAt = now; showPass(); }
+  if (now - passAt > 100) { passAt = now; showPass(); showMode(); }
 
   if (flight) { const A = flight.near, k = !A ? flight.bar = flight.sim.out ? flight.bar : Math.max(flight.bar, progress()) : A.held ? 0.95 + 0.05 * Math.min(1, A.late / 1.7) : 0.8 + 0.15 * (1 - Math.min(1, drift.gap / GATE)); $('#track i').style.transform = `scaleX(${k})`; $('#track b').style.left = 100 * k + '%'; }
   if (phase === 'play' && now - hudAt > 100) {
