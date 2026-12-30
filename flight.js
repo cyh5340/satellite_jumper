@@ -377,6 +377,7 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
   // Worked out as it is shown, a few steps a frame: to(t) brings the samples up to t seconds after leaving the deck.
   // What the jetpack can do is invented; how the body answers is not.
   const JET = 150, SWIVEL = .22, TURN_MAX = 4.5, HZ = 120; // N·m a small jet pair gives, rad a nozzle swivels, rad/s you are turned at, steps/s
+  const swing = (v, from, to) => { const x = cross(from, to), a = Math.atan2(len(x), dot(from, to)); return a < 1e-6 ? v : turn([...mul(unit(x), Math.sin(a / 2)), Math.cos(a / 2)], v); }; // v, turned as from is to come to
   const blend = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), ramp = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const flatten = (a, u) => add(a, u, -dot(a, u));
   function fly(S, {body, F, sat}, seed) { // F: the samples so far, from LEAD s before
@@ -385,8 +386,8 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
     const from = NOZZLES.map(([, y, z]) => [0, y, z]), mounts = [STREAM, BRACE].map((p, k) => unit(add(new Body(q, [...p, ...p]).c, from[k], -1))); // the way each pair pushes at rest: through the centre of mass
     let rev = 0, mount = mounts[0], NOZZLE = NOZZLES[0]; const line = k => unit(add(body.c, from[k], -1)); // rev: the pair in use, 1 if the front one
     let i = 0, aim = [0, 0], twist = 0, rough = [0, 0, 0], way = S.way[0], swerve = [0, 0, 0], look = [0, 0], rest = [...body.j], drive = Array(12).fill(0), jet = [0, 0, 0], at = null;
-    const lineUp = .5 * S.plan.wall[S.plan.phase.indexOf(1)]; let push = 0, force = none, tail = null, off0 = 0; // push: the engine's, m/s²; tail: how fast each nozzle dies away once it is cut, s; off0: when that was
-    S.nose = () => turn(body.q, unit(push > .5 && len(force) > 1 ? force : line(rev))); // the way the engine pushes, or would
+    let push = 0, force = none, tail = null, off0 = 0, swung = null, pointing = true; // push: the engine's, m/s²; tail: how fast each nozzle dies away once it is cut, s; off0: when that was; swung: the way they push you, body axes, while they swivel freely; pointing: you point head first, whichever way they push
+    S.nose = () => turn(body.q, pointing ? [0, 1, 0] : unit(push > .5 && len(force) > 1 ? force : line(rev))); // the way you point the engine
     // The torque, body axes, that turns you until ub (body axes) points along goal and your left side along side, and how far off you are, rad.
     const turnTo = (ub, goal, side) => {
       const x = turn(body.q, [1, 0, 0]), y = turn(body.q, ub), now = [x, y, cross(x, y)], want = [side, goal, cross(side, goal)], sin = want.reduce((s, g, k) => add(s, cross(now[k], g), .5), [0, 0, 0]);
@@ -429,21 +430,25 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
       const wide = Math.acos(Math.max(-1, Math.min(1, dot(way, S.way[i])))), pivot = cross(way, S.way[i]), hinge = unit(len(pivot) > .05 ? pivot : flatten(x, way)), part = wide * (1 - Math.exp(-7 * h)), to = unit(add(mul(way, Math.cos(part)), cross(hinge, way), Math.sin(part))); swerve = blend(swerve, mul(add(to, way, -1), 1 / h), 1 - Math.exp(-6 * h)); way = to;
       // Where to point: the line from the nozzles through the centre of mass along the push that is needed. You fly head first all the way, and lean
       // back to brake with the front pair. If you aim, you point the way you aim, also with the engine off. Banked into turns, as a bird or an aircraft is.
-      const brake = phase === 3 || phase === 4, beside = phase === 5, mine = S.C && S.C.hold;
+      const brake = phase === 3 || phase === 4, beside = phase === 5; pointing = phase < 2; const mine = S.C && S.C.hold;
       let goal = beside ? add(mul(here, Math.cos(.2)), S.in, Math.sin(.2)) : brake ? (phase === 4 && S.aim || mul(mine || way, -1)) : phase === 1 && mine && S.aim || phase === 2 && mine || way; // phase 3, 4: the push, so away from where you go
       push = len(S.push[i + 1]);
       if (push < .5 && !tail) { const lead = k => dot(turn(body.q, line(k)), goal); rev = brake && lead(1) > lead(0) + (rev ? -.4 : .4) ? 1 : 0; mount = mounts[rev]; NOZZLE = NOZZLES[rev]; } // the pair that needs the least turning
-      const ub = phase === 2 ? [0, 1, 0] : line(rev), y = turn(body.q, ub), head = brake && rev ? mul(goal, -1) : goal;
+      const ub = phase < 3 ? [0, 1, 0] : line(rev), y = turn(body.q, ub), head = brake && rev ? mul(goal, -1) : goal;
       const far = Math.acos(Math.max(-1, Math.min(1, dot(y, goal)))), above = add(here, cap(swerve, 2.2), brake ? .4 : .8);
       if (far > 2.2) { let k = flatten(here, goal); if (len(k) < .15) k = flatten(turn(body.q, [0, 0, 1]), goal); goal = unit(k); } // the long way round goes by way of upright
       let side = flatten(beside ? cross(head, S.in) : cross(above, head), goal); if (len(side) < .1) side = flatten(x, goal);
       let {need, off, w} = turnTo(ub, goal, unit(side)); // torque wanted, N·m
-      const free = phase === 6 || phase === 0 && t < lineUp; if (free) need = none; // whatever turn your legs gave you goes on, until the engine needs you to point somewhere
+      const free = phase === 6; if (free) need = none;
 
       // The engine. Its push misses the centre of mass whenever a limb moves, and never burns quite evenly: the nozzles swivel to make up for both.
       force = [0, 0, 0]; let got = [0, 0, 0]; const noz = [[0, 0, 0], [0, 0, 0]];
-      if (push > .5) {
-        const N = MASS * push, arm = add([0, NOZZLE[1], NOZZLE[2]], body.c, -1), e2 = cross([1, 0, 0], mount), T = [cross(arm, [1, 0, 0]), cross(arm, e2), mul(mount, -NOZZLE[0])], miss = add(mul(need, 1 / N), cross(arm, mount), -1);
+      if (push > .5 && pointing) { // speeding up: both pairs swivel to push the way the trip needs, through the centre of mass, while you point at the satellite; pushing unevenly they help to turn you
+        const N = MASS * push; swung = back(body.q, unit(S.push[i + 1])); rough = rough.map(r => r * Math.exp(-3 * h) + rnd() * .055 * Math.sqrt(6 * h));
+        got = add(need.map(a => Math.max(-.06 * N, Math.min(.06 * N, a))), rough, .1 * N);
+        for (const s of [0, 1]) { const f = mul(unit(add(swung, rough)), N / 2 * (1 + (s ? 1 : -1) * rough[2])); force = add(force, f); noz[s] = mul(f, 2 / MASS); }
+      } else if (push > .5) {
+        swung = null; const N = MASS * push, arm = add([0, NOZZLE[1], NOZZLE[2]], body.c, -1), e2 = cross([1, 0, 0], mount), T = [cross(arm, [1, 0, 0]), cross(arm, e2), mul(mount, -NOZZLE[0])], miss = add(mul(need, 1 / N), cross(arm, mount), -1);
         const set = solve3([0, 1, 2].map(k => T.map(col => col[k])), miss).map(a => Math.max(-SWIVEL, Math.min(SWIVEL, a))), lag = 1 - Math.exp(-h / .04);
         aim = [aim[0] + (set[0] - aim[0]) * lag, aim[1] + (set[1] - aim[1]) * lag]; twist += (set[2] - twist) * lag;
         rough = rough.map(r => r * Math.exp(-3 * h) + rnd() * .055 * Math.sqrt(6 * h)); // uneven burning, a few per cent
@@ -453,7 +458,7 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
         }
       } else { // cut: the two nozzles never die away quite alike, and the last gasp of one of them sets you turning
         if (was > .5) { tail = [.06 + .08 * rnd(), .06 + .08 * rnd()].map(T => [T, was]); off0 = t; }
-        if (tail) for (const s of [0, 1]) { const sg = s ? 1 : -1, f = mul(mount, MASS / 2 * tail[s][1] * Math.exp((off0 - t) / tail[s][0])); force = add(force, f); got = add(got, cross(add([sg * NOZZLE[0], NOZZLE[1], NOZZLE[2]], body.c, -1), f)); noz[s] = mul(f, 2 / MASS); }
+        if (tail) for (const s of [0, 1]) { const sg = s ? 1 : -1, f = mul(swung || mount, MASS / 2 * tail[s][1] * Math.exp((off0 - t) / tail[s][0])); force = add(force, f); if (!swung) got = add(got, cross(add([sg * NOZZLE[0], NOZZLE[1], NOZZLE[2]], body.c, -1), f)); noz[s] = mul(f, 2 / MASS); }
         if (tail && t - off0 > .5) tail = null; aim = aim.map(a => a * Math.exp(-h / .1)); twist *= Math.exp(-h / .1);
       }
       // Small jets give what they can of the rest.
@@ -468,7 +473,7 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
       look = [look[0] + (Math.max(-.85, Math.min(.6, lift)) - look[0]) * k, look[1] + (Math.max(-.9, Math.min(.9, yaw)) - look[1]) * k];
       if (phase === 6) for (const o of [F, S]) for (const k in o) if (Array.isArray(o[k]) && o[k].length > 1500 + F.left) o[k][o[k].length - 1500] = null; // it may go on for hours
       rock(sat, none, h); record(F, body, none, look, jet, noz, sat, phase > 0 && phase < 4 ? none : back(body.q, S.trim[i + 1]));
-      const firm = brake && push > .5; body.arms = firm ? 3 : 1; body.step(h, force, add(got, jet), rest, drive, firm ? 6 : 1); // braced, or the braking would fold your legs up past your head
+      const firm = brake && push > .5, load = pointing ? push / 3 : 0; body.arms = firm ? 3 : 1 + load; body.step(h, force, add(got, jet), rest, drive, firm ? 6 : 1 + load); // braced, or the braking would fold your legs up past your head, and a push from the side fling them out
     } return F; };
     return F.to(0);
   }
@@ -482,7 +487,7 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
   const boomOf = b => { const up = unit(b.p), x = unit(cross(up, b.v)); return add(mul(x, Math.cos(.29)), cross(up, x), Math.sin(.29)); }; // eva.js draws every satellite .29 rad round from the way it flies
   function simulateHop(a, b, P, fuel, hold = null, loose = false) { // loose: you leap the way you hold, not toward b
     const T = plan(a, b, fuel) || plan(a, b, Infinity); if (!T) return null;
-    const up0 = unit(a.p), see = add(b.p, a.p, -1), off = takeOff(Array.isArray(P) ? aboard(a, P).to(1e-3, a) : P, up0, loose ? unit(hold) : unit(gain({p: a.p, v: a.v}, coast(b, T), T))), me = {p: add(a.p, off.r, 1e-3), v: add(a.v, off.u, 1e-3 * CRAFT / (MASS + CRAFT))}; // me: your centre of mass
+    const up0 = unit(a.p), see = add(b.p, a.p, -1), off = takeOff(Array.isArray(P) ? aboard(a, P).to(1e-3, a) : P, up0, loose ? unit(hold) : unit(see)), me = {p: add(a.p, off.r, 1e-3), v: add(a.v, off.u, 1e-3 * CRAFT / (MASS + CRAFT))}; // me: your centre of mass
     a = {p: a.p, v: add(a.v, off.u, -1e-3 * MASS / (MASS + CRAFT))}; // it goes the other way
     // First with a perfect aim, to know that you get there and how long that is to be shown; then as you fly it, a step at a time.
     // The crossing is shown in 8.5 to 15 s, by how long it takes, if nothing holds you up: what does not fit comes off the time-lapse, never off what is shown in real time.
@@ -532,15 +537,16 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
     // Samples. push is what acted over the step that ends at the sample; way: where you are headed, a direction;
     // phase: 0 pushing off, 1 speeding up, 2 coasting, 3 turning round, 4 braking, 5 closing in beside it on the small jets, 6 out of fuel, adrift. Its last sample is GATE from the rail; the rest is arrive's. aim: the way the engine should push now, or soon; wait: it cannot, as you do not point that way.
     Object.assign(S, {T, n: 0, way: [], phase: [], t: [], wall: [], p: [], a: [], b: [], push: [], trim: [], dv: [], peak: 0, low: Infinity, blown: [0, 0], wait: false}); // blown: m/s your exhaust gives the satellite you leave and the one you reach
-    let vg = mul(gain(me, gate, T), 1000), way = unit(vg), all = len(vg), phase = 0, level = 0; // vg: m/s still to gain; level: throttle, m/s²
+    const face = () => S.C && (S.loose || S.nose) ? S.C.hold : unit(add(b.p, me.p, -1)); // the way you leap and point until the coast: at the satellite, or where you aim
+    let vg = mul(gain(me, gate, T), 1000), way = face(), lead = unit(vg), all = len(vg), phase = 0, level = 0; // vg: m/s still to gain; lead: the way to push for that, ahead of the satellite if it moves across your path; level: throttle, m/s²
     const lapse = Math.max(40, T / 3.3), RAMP = .25, ARRIVE = 0.42, CLOSING = 2 * (ASIDE - GATE) / (PASS + CLOSE); let t = 0, dv = 0, cmd = [0, 0, 0], next = 1, wall = 0, accel = [0, 0, 0], trim = [0, 0, 0], end = Infinity, left = 0, speed = 1, ran = 1; // ran: s of the trip per s shown
     level = Math.min(ENGINE, Math.max(3, len(vg) / burn));
     let aside = [0, 0, 0]; const beside = (s, far, v) => { const e = coast(b, s), up = unit(e.p), to = far > GATE ? S.to : unit(add(S.in, up, -.6)); return {p: add(add(e.p, add(catchFrom(up, S.in), aside), 1e-3), to, -1e-3 * far), v: add(e.v, to, 1e-3 * v)}; }; // in s seconds, `far` metres short of the rail and closing: straight in while you are fast, and at the gate on the slope the last metres take, over the wings
     const blast = (n, a) => { const to = mul(add(b.p, me.p, -1), 1000); return len(wash(MASS * a, n, to, phase === 4 ? splay(len(to)) : 0, unit(cross(unit(me.p), n)))); };
-    let aim = 1 - 1e-9, strayed = false, free = false; const aimed = want => { // what the engine gives: its push goes where you point; free: you fly it yourself now; strayed: you did, so the plan no longer holds
-      const n = S.nose?.(), mine = S.C && n; S.aim = len(want) > .5 ? unit(want) : null; aim = n && S.aim ? dot(n, S.aim) : 1 - 1e-9; S.wait = !!S.aim && !!n && (mine && !S.C.inside && !free || aim < LIT[len(last) > .5 ? 1 : 0] || phase === 1 && len(wash(MASS * len(want), n, mul(add(a.p, me.p, -1), 1000))) > CLEAR || (phase === 4 || strayed) && blast(n, len(want)) > CLEAR); // nor while it would blow at the satellite you leave, or at the one you reach
+    let aim = 1 - 1e-9, strayed = false, free = false; const aimed = (want, to = null) => { // what the engine gives. to: the way to point meanwhile, as the nozzles swivel to push another way than you point; without it you must point where you push. Either way, pointing wrong turns the push as much. free: you fly it yourself now; strayed: you did, so the plan no longer holds
+      const n = S.nose?.(), mine = S.C && n; S.aim = len(want) > .5 ? to || unit(want) : null; const u = !n || !S.aim ? n : to ? swing(unit(want), to, n) : n; aim = n && S.aim ? dot(n, S.aim) : 1 - 1e-9; S.wait = !!S.aim && !!n && (mine && !S.C.inside && !free || aim < LIT[len(last) > .5 ? 1 : 0] || phase === 1 && len(wash(MASS * len(want), u, mul(add(a.p, me.p, -1), 1000))) > CLEAR || (phase === 4 || strayed) && blast(u, len(want)) > CLEAR); // nor while it would blow at the satellite you leave, or at the one you reach
       if (mine && !S.burn && S.aim) S.wait = true; // your engine burns only while you hold
-      return !n || len(want) < 1e-9 ? want : S.wait ? none : mul(n, len(want));
+      return !n || len(want) < 1e-9 ? want : S.wait ? none : mul(u, len(want));
     };
     S.chase = (to, from = 0) => { // make for another satellite, {p, v} now: you fly on as you do, and its circle is the one to lock on to. from: the first sample still to be shown
       b = {p: to.p, v: to.v}; S.now.b = {...b}; strayed = S.strayed = true; phase = 1; S.C.inside = false;
@@ -575,23 +581,23 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
       if (free) { phase = 1; strayed = true; }
       else if (strayed && S.C.inside) { // locked on again: a new way from here, or if it is close, straight to it
         strayed = false; T = 1000 * len(add(b.p, me.p, -1)) > 3000 ? t + (plan(me, b, S.fuel - dv) || plan(me, b, Infinity) || timeFor(...add(b.p, me.p, -1), ...add(b.v, me.v, -1))) : t; next = t; end = Infinity;
-        if (T > t) { gate = above(coast(b, T - t), 2 + CM[1]); vg = mul(gain(me, gate, T - t), 1000); way = unit(vg); all = len(vg); level = Math.min(ENGINE, Math.max(3, all / Math.min(BURN, (T - t) / 5))); }
+        if (T > t) { gate = above(coast(b, T - t), 2 + CM[1]); vg = mul(gain(me, gate, T - t), 1000); lead = unit(vg); all = len(vg); level = Math.min(ENGINE, Math.max(3, all / Math.min(BURN, (T - t) / 5))); }
         else { phase = 4; late = true; cmd = none; const up = unit(b.p), flat = flatten(add(b.p, me.p, -1), up); S.to = unit(add(b.p, me.p, -1)); S.in = unit(len(flat) < 1e-4 ? flatten(b.v, up) : flat); }
       }
       S.strayed = strayed;
       if (phase === 0) { // jets help a weak push-off, then take you out of line, to where the exhaust will miss the satellite you leave
-        way = S.loose ? S.C.hold : unit(vg); const high = -dot(toA, up0) - CM[1]; let out = mul(toA, -1); if (len(flatten(out, way)) < .5 * len(out)) out = flatten(cross(up0, boomOf(a)), way); // straight away from it, so that the splayed jets blow past it, or to one side
+        way = face(); lead = S.loose ? way : unit(vg); const high = -dot(toA, up0) - CM[1]; let out = add(unit(mul(toA, -1)), way, .5 * ramp(1.5, 3.5, len(toA)) * ramp(-.4, 0, dot(way, up0)) * (1 - ramp(.5, 1, dot(way, up0)))); /* a little toward the one you jump to, once you are over the deck: more would blow at the one you leave */ if (len(flatten(out, lead)) < .5 * len(out)) out = flatten(cross(up0, boomOf(a)), lead); // straight away from it, so that the splayed jets blow past it, or to one side
         trim = high < 1.3 && len(toA) < 6 ? mul(up0, Math.max(0, Math.min(TRIM, 3 * (1.4 - 1000 * dot(add(me.v, a.v, -1), up0))))) : mul(unit(out), TRIM);
       }
       if (phase < 4) {
         if (t >= next || (phase === 1 && len(vg) < 3 * level)) { if (phase === 1 && T > T0) gate = above(coast(b, T - t), 2 + CM[1]); vg = mul(gain(me, gate, T - t), 1000); next = t + (phase < 2 ? .5 : len(vg) > .05 ? 1 : 5); }
         const slip = add(me.v, b.v, -1); speed = 1000 * len(slip); left = 1000 * len(add(above(b, 2 + CM[1]).p, me.p, -1));
         // Off the deck, clear of it (longer if the way out leads down past it), and it is clear of the exhaust.
-        if (phase === 0 && t > .9 && (len(toA) > 12 || -dot(toA, up0) - CM[1] > 1.3 + 3 * Math.max(0, -dot(way, up0))) && len(wash(MASS * level, way, add(flatten(toA, way), way, -Math.sqrt(5) * len(flatten(toA, way))))) < CLEAR) { phase = 1; ran = 1; } // clear at the worst moment, when it is √5 times as far behind you as off to the side; ran: you see the engine light in real time
+        if (phase === 0 && t > .9 && (len(toA) > 12 || -dot(toA, up0) - CM[1] > 1.3 + 3 * Math.max(0, -dot(lead, up0))) && len(wash(MASS * level, lead, add(flatten(toA, lead), lead, -Math.sqrt(5) * len(flatten(toA, lead))))) < CLEAR) { phase = 1; ran = 1; } // clear at the worst moment, when it is √5 times as far behind you as off to the side; ran: you see the engine light in real time
         if (strayed) { way = S.C.hold; want = free ? mul(way, FREE) : none; }
-        else if (phase === 1) { // one burn, for all the speed there is to gain: toward where you will meet it, which is not where you see it now unless it keeps pace with you
-          if (len(vg) > (S.C ? Math.max(level, .08 * all) : level)) way = unit(vg); // near the end that swings about, and the small jets can do the rest
-          const need = dot(vg, way); if (need < .5) phase = 2; else want = mul(way, Math.min(level, need / h));
+        else if (phase === 1) { way = face(); // one burn, for all the speed there is to gain: toward where you will meet it, which is not where you see it now unless it keeps pace with you
+          if (len(vg) > (S.C ? Math.max(level, .08 * all) : level)) lead = unit(vg); // near the end that swings about, and the small jets can do the rest
+          const need = dot(vg, lead); if (need < .5) phase = 2; else want = mul(lead, Math.min(level, need / h));
         }
         if (phase >= 2) { // coast; small jets take out what the burn left; turn round in time to brake
           trim = cap(vg, TRIM); way = unit(slip); level = Math.min(.85 * ENGINE, Math.max(3, speed / burn));
@@ -600,7 +606,7 @@ const {simulateHop, Body, LEAD, HOVER, aboard, findPasses, shatter, scatter, aim
           if (phase === 3) { const flat = flatten(way, here); S.in = unit(len(flat) < .2 ? flatten(b.v, here) : flat); S.to = way; } // facing it as you come in: the way you are going
           if (ahead < h || t > T) { phase = 4; /* or you have missed it: stop, and back */ late = true; aside = add(mul(cross(here, S.in), 2.5 * Math.sin(toB[0])), here, Math.sin(toB[1])); } // navigation is only good to a few metres
         }
-        accel = aimed(want); if (phase === 0 || phase === 3) S.aim = phase ? mul(way, -1) : way; if (strayed && !free) S.wait = true; if (S.wait || strayed) T += h; // get there later, rather than faster
+        accel = aimed(want, phase < 2 ? way : null); if (phase === 0 || phase === 3) S.aim = phase ? mul(way, -1) : way; if (strayed && !free) S.wait = true; if (S.wait || strayed) T += h; // get there later, rather than faster
         vg = add(vg, add(accel, trim), -h);
       }
       if (phase === 4) {

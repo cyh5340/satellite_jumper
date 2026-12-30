@@ -203,8 +203,10 @@ test('you aim: keep the dot in the circle and you get aboard; the circle opens a
   }
   assert.ok(made >= all.length - 1, `${made} of ${all.length} aboard`); assert.ok(Math.min(...kept) > .5, `in the circle ${kept.map(x => x.toFixed(2))} of the time`);
 });
+const line = (q, j) => { const {feet} = new Body(q, j); return turn(q, sub([0, 1.685, .03], [0, 1, 2].map(k => feet.reduce((s, t) => s + t.r[k] / feet.length, 0)))); }; // from your feet to your helmet
+const burnt = S => unit([0, 1, 2].map(k => S.push.reduce((s, p, n) => s + (S.phase[n] === 1 ? p[k] * (S.t[n] - S.t[n - 1]) : 0), 0))); // the way the first burn pushes, in all
 test('the circle is on the satellite, whichever way you must burn to meet it', () => {
-  let wide = 0; for (const hop of low) { const {S} = redo(hop, 40, ahead(hop)); aim(S, {limit: 9}); const to = unit(S.b.at(-1)); wide += dot(unit(S.b[0]), hop.S.way[0]) < .8; assert.ok(dot(S.C.ring, to) > .99, `${hop.b.name}: the circle is ${(Math.acos(dot(S.C.ring, to)) * 57.3).toFixed(0)}° off it`); }
+  let wide = 0; for (const hop of low) { const {S} = redo(hop, 40, ahead(hop)); aim(S, {limit: 9}); const to = unit(S.b.at(-1)); wide += dot(unit(S.b[0]), burnt(hop.S)) < .8; assert.ok(dot(S.C.ring, to) > .99, `${hop.b.name}: the circle is ${(Math.acos(dot(S.C.ring, to)) * 57.3).toFixed(0)}° off it`); }
   assert.ok(wide, 'no hop here burns well to the side of it');
 });
 test('off the circle you fly where you point, for as long as you hold; lock on again, from anywhere, and you get aboard', () => {
@@ -281,15 +283,17 @@ test('a jump the game does not warn you of gets you there; with less the engine 
   while (!near.out && t < 60) near.body.to(t += .02); const gas = near.body.at.gas; near.body.to(t + 3); assert.ok(near.out && (!near.body.at || near.body.at.gas === gas), 'the jets work on with no fuel beside a satellite');
 });
 
-test('you turn, leap and burn toward where you will meet it, and how far and which way it moves decide the direction and the time', () => {
+test('you turn to the satellite, leap that way and point at it, while the engine burns toward where you will meet it, and how far and which way it moves decide the direction and the time', () => {
   const sides = new Set(), times = [];
   for (const {a, b, S} of [...low, ...geo]) {
     const name = `${a.name} to ${b.name}`, up = unit(a.p), see = sub(b.p, a.p), u = sub(b.v, a.v), flat = v => sub(v, up.map(x => x * dot(v, up))), toward = (v, w) => dot(unit(v), unit(w)), B = S.body;
     const meet = see.map((x, k) => x / S.T + u[k]), k = toward(flat(meet), a.v); sides.add(k > .5 ? 'ahead' : k < -.5 ? 'behind' : 'aside'); times.push(S.T); // which way to gain speed so as to be where it is in S.T, both falling alike
-    if (len(flat(meet)) > .5 * len(meet)) {
-      assert.ok(toward(flat(turn(B.q[B.left], [0, 0, 1])), flat(meet)) > .85, `${name}: does not face that way`);
-      const leap = flat(sub(B.r[B.left], B.r[B.left - 6]).map(x => x * B.rate / 6)); assert.ok(toward(leap, flat(meet)) > .8 && len(leap) > .3, `${name}: leaps at ${len(leap).toFixed(2)} m/s, ${toward(leap, flat(meet)).toFixed(2)} that way`);
+    if (len(flat(see)) > .5 * len(see)) {
+      assert.ok(toward(flat(turn(B.q[B.left], [0, 0, 1])), flat(see)) > .85, `${name}: does not face it`);
+      const leap = flat(sub(B.r[B.left], B.r[B.left - 6]).map(x => x * B.rate / 6)); assert.ok(toward(leap, flat(see)) > .95 && len(leap) > .3, `${name}: leaps at ${len(leap).toFixed(2)} m/s, ${toward(leap, flat(see)).toFixed(2)} its way`);
     }
+    const at = steps(S), off = B.q.map((q, k) => [S.phase[at[k]], S.phase[at[k]] === 1 && toward(line(q, B.j[k]), S.b[at[k]])]).filter(([p]) => p === 1).map(([, x]) => x).sort((x, y) => x - y); // one far below: you must clear the satellite before you can turn down to it
+    assert.ok(off[off.length >> 1] > .98 && (off[Math.floor(off.length * .1)] > .9 || toward(see, up) < -.7), `${name}: speeds up pointing ${(Math.acos(off[off.length >> 1]) * 57.3).toFixed(0)}° off it`);
     const i = S.phase.indexOf(1), sum = [0, 1, 2].map(k => S.push.reduce((s, p, n) => s + (S.phase[n] === 1 ? p[k] * (S.t[n] - S.t[n - 1]) : 0), 0)); assert.ok(i > 0 && toward(sum, meet) > .97, `${name}: burns ${toward(sum, meet).toFixed(2)} that way`);
   }
   assert.equal(sides.size, 3, 'the sample has no hop to one side');
@@ -311,7 +315,7 @@ test('you fly head first all the way, also while the front nozzles brake, never 
   const paths = [...low, ...geo].map(({a, b, S}) => {
     const name = `${a.name} to ${b.name}`, at = steps(S), B = S.body, lead = B.q.slice(0, Math.floor((S.wall.at(-1) + LEAD) * B.rate)).map((q, k) => dot(turn(q, [0, 1, 0]), S.way[at[k]])), mean = f => { const x = lead.filter((_, k) => f(S.phase[at[k]]) && len(S.push[at[k]]) > 1); return x.reduce((s, v) => s + v, 0) / x.length; };
     assert.deepEqual([...new Set(S.phase)].filter(p => p !== 2), [0, 1, 3, 4, 5], name); // a short one has no time to coast
-    for (let i = 1; i < S.n; i++) { const p = S.phase[i], g = len(S.push[i]); if (g > 1) assert.ok(p === 1 || p === 2 ? dot(S.push[i], S.way[i]) > 0 : p === 4, `${name}: the engine runs in phase ${p}`); }
+    for (let i = 1; i < S.n; i++) { const p = S.phase[i], g = len(S.push[i]); if (g > 1) assert.ok(p === 1 || p === 4 || p === 2 && dot(S.push[i], S.way[i]) > 0, `${name}: the engine runs in phase ${p}`); }
     assert.ok(mean(p => p === 1) > .7 && mean(p => p === 4) > .5, `${name}: head leads by ${mean(p => p === 1).toFixed(2)}, ${mean(p => p === 4).toFixed(2)}`);
     lead.forEach((v, k) => { if (S.phase[at[k]] === 4 && len(S.b[at[k]]) > 200) assert.ok(v > .3, `${name}: you turn round to brake (${v.toFixed(2)})`); });
     let limb = 0; for (let k = 1; k < B.n; k++) limb += B.j[k].reduce((s, x, n) => s + Math.abs(x - B.j[k - 1][n]), 0) / 12;
