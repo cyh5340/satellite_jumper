@@ -5,7 +5,7 @@ function createSuitAudio(button) {
   const grips=[false,false];
   try { enabled = localStorage.getItem('jumper.sound') !== 'off'; } catch {}
   function label() {
-    button.textContent = enabled ? 'Sound on' : 'Muted';
+    button.title = enabled ? 'Mute all sound (M)' : 'Unmute all sound (M)';
     button.setAttribute('aria-pressed', String(enabled));
   }
   function filter(type, frequency, q) {
@@ -99,5 +99,5 @@ function createSuitAudio(button) {
     if(secured && !locked) latch(true);
     locked=secured;
   }
-  return {unlock,update};
+  return {unlock,update,toggle:()=>button.click(),tap:()=>enabled&&ctx?{ctx,master,noise}:null};
 }

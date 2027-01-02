@@ -1,0 +1,36 @@
+/* Passport is the only secondary card on the title screen. */
+#explore{flex:0 0 100%;margin-top:4px}
+#openPassport{display:flex;width:100%;align-items:center;gap:10px;min-height:54px;padding:8px 16px;background:#061529d9;border:1px solid #76a8cb66;border-radius:8px;text-align:left;font-size:15px;font-weight:750}
+#openPassport:hover,#openPassport:focus-visible{background:#102b47;border-color:var(--accent)}
+#openPassport svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;flex:none;color:var(--accent)}
+#openPassport span{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1}
+#passportCount{color:#b5cee3;font-size:13px;font-weight:500;text-align:right}
+#hud #ridePassport{position:fixed;left:12px;top:146px;background:#061326dc;padding:0 12px;color:#cee6ff;font-size:13px}
+#ridePassport b{color:var(--accent)}
+body:is(.practice,.lava,.flying,.aiming,.struck) #ridePassport,#crew[open] ~ #ridePassport{display:none}
+@media(max-width:600px){
+  #hud #ridePassport{top:164px;left:8px;padding:0 8px;gap:6px;font-size:12px}
+  #openPassport{font-size:14px}
+  #passportCount{font-size:12px}
+}
+@media(min-aspect-ratio:92/100) and (max-width:970px){
+  #screen #cardStart:has(#setup[hidden]){width:min(60vw,374px)}
+  #screen #entry button{padding:0 12px}
+  #screen #entry #launch:after{margin-left:8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #screen:has(#setup[hidden]) #cardStart h1{margin:10px 0 16px;font-size:min(6.7vw,14vh)}
+  #screen:has(#setup[hidden]) #entry{gap:6px}
+  #screen:has(#setup[hidden]) #menuLinks{left:auto;right:14px;bottom:6px}
+}
+
+/* The daily objective fits into the existing docked controls in Wandering. */
+#dailyObjective{display:flex;gap:8px;align-items:center;padding:8px 0 3px;text-align:left;color:#e3ecf6;line-height:1.3}
+#threeStops:not([hidden]) + #dailyObjective{margin-top:5px;border-top:1px solid #53728d66}
+#dailyObjective strong,#dailyProgress{color:var(--gold)}
+#dailyProgress{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#dailyObjective.complete :is(strong,b){color:var(--go)}
+@media(max-height:540px){
+  #dailyObjective{padding:4px 0;font-size:12px}
+  #threeStops:not([hidden]) + #dailyObjective{margin-top:0}
+}

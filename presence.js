@@ -6,17 +6,20 @@ function createPresence(state, render, sync) {
   function publish() {
     if (self && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(state()));
   }
-  function leave() {
+  function leave(status = 'offline') {
     clearTimeout(retry);
     self = null;
     socket?.close();
     socket = null;
-    render([], null);
+    render([], null, status);
   }
   function join() {
-    leave();
+    leave('joining');
+    connect();
+  }
+  function connect() {
     let ws;
-    try { ws = socket = new WebSocket(endpoint); } catch { return; }
+    try { ws = socket = new WebSocket(endpoint); } catch { leave(); return; }
     ws.onmessage = event => {
       if (socket !== ws) return;
       const message = JSON.parse(event.data);
@@ -32,7 +35,7 @@ function createPresence(state, render, sync) {
     ws.onclose = () => {
       if (socket !== ws) return;
       leave();
-      retry = setTimeout(join, delay);
+      retry = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 30000);
     };
   }

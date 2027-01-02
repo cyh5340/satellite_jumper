@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Satellite Jumper</title>
+<link rel="stylesheet" href="passport.css">
+<link rel="stylesheet" href="daily.css">
 <meta name="multiplayer" content="">
 <meta name="description" content="Jump between real satellites and see other players in orbit around Earth.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,6 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lab{position:absolute;left:0;top:0;font-size:12px;font-weight:700;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(3,9,21,.66);border:1px solid var(--line);will-change:transform}
 .lab.go{color:#06140b;background:var(--go);border-color:transparent}
 .lab.ok{color:var(--go)}
+.lab.wide{color:var(--gold);border-color:var(--gold)}
 .lab.you{color:#05182c;background:var(--accent);border-color:transparent}
 .lab.home::before{content:'';position:absolute;left:50%;top:-9px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff}
 .lab.sky{background:none;border-color:transparent;color:#cdd6e8;font-weight:500;font-size:11px}
@@ -43,8 +46,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #tgtBox small{font-size:13px;color:var(--mute);font-weight:600}
 #tgtDist{font:400 clamp(26px,5vw,40px)/1.05 Bungee,Inter,sans-serif;color:var(--gold)}
 #tgtDist span{font:600 14px Inter,sans-serif;color:var(--mute);margin-left:6px}
-#stats{display:flex;gap:16px;align-items:center;font-weight:600}
-#stats i{font-style:normal}#stats b{font:400 22px Bungee,Inter,sans-serif;margin-right:5px}
+#stats{display:flex;flex:none;gap:10px;align-items:center;font-weight:600}
+#stats i{font-style:normal}#stats>span b{font:400 22px Bungee,Inter,sans-serif;margin-right:5px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(8,22,44,.72);font-weight:700;font-size:14px;text-shadow:none}
 .btn[hidden]{display:none}
 .btn:disabled{opacity:.5;cursor:default}
@@ -70,6 +73,7 @@ summary{cursor:pointer;color:var(--accent)}
 #facts p{margin:0}
 #facts button{background:none;border:0;padding:8px 0 0;min-height:32px;color:var(--accent);font-weight:600}
 .lab.peer{background:#152744;color:#9ceaff;border-color:#68cfff}
+.lab.sky.crown{font-size:14px;font-weight:700;padding:6px 10px;color:var(--gold);border-color:var(--gold)}
 #trip{position:fixed;z-index:3;top:16px;left:50%;transform:translateX(-50%);width:min(440px,36vw);font-size:13px;font-weight:700;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
 #trip[hidden]{display:none}
 #trip div:first-child{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
@@ -93,6 +97,7 @@ summary{cursor:pointer;color:var(--accent)}
 @keyframes wait{to{transform:translateX(150%)}}
 #toast{position:fixed;z-index:4;left:50%;top:max(22%,146px);transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(3,9,21,.85);border:1px solid var(--line);font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;width:max-content;max-width:min(480px,calc(100vw - 32px))}
 #toast.on{opacity:1}
+#hud[hidden] ~ #toast{display:none}
 #path{position:fixed;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
 #path[hidden]{display:none}
 #path polyline{fill:none;stroke:#ffc14d;stroke-width:2;stroke-dasharray:2 7;stroke-linecap:round;opacity:.75}
@@ -101,7 +106,7 @@ summary{cursor:pointer;color:var(--accent)}
 #aimV{width:22px;height:22px;margin:-11px;border:3px solid var(--gold)}#aimV.ok{border-color:var(--go)}
 #aimA{color:#ff8a66;font-weight:800;text-shadow:0 0 6px #000}#aimA i,#aimA b{position:absolute;left:0;top:0;translate:-50% -50%;font-style:normal}#aimA i{font-size:34px}#aimA b{top:30px;font-size:14px}
 #aimV::after{content:"";position:absolute;inset:6px;border-radius:50%;background:currentColor;color:var(--gold)}#aimV.ok::after{color:var(--go)}
-@media (max-width:600px){body:not(.flying) #toast{top:236px}#crew[open]{z-index:4}#pass{top:70px;left:118px;right:8px;width:auto;transform:none;font-size:12px;padding:6px 8px}#pass .btn{min-height:40px}#trip{top:66px;left:12px;right:12px;width:auto;transform:none}#hud{padding:10px 12px}#stats{gap:10px;flex-wrap:wrap;justify-content:flex-end}#stats i{font-style:normal}#stats b{font-size:18px}#quit{padding:0 10px}#crew{top:112px}#facts{top:auto;right:6px;bottom:calc(150px + env(safe-area-inset-bottom));width:min(250px,60vw);max-height:38vh;overflow:auto;font-size:12px}#rideInfo{font-size:12px}}
+@media (max-width:600px){body:not(.flying) #toast{top:236px}#crew[open]{z-index:4}#pass{top:70px;left:118px;right:8px;width:auto;transform:none;font-size:12px;padding:6px 8px}#pass .btn{min-height:40px}#trip{top:66px;left:12px;right:12px;width:auto;transform:none}#hud{padding:10px 12px}#crew{top:112px}#facts{top:auto;right:6px;bottom:calc(150px + env(safe-area-inset-bottom));width:min(250px,60vw);max-height:38vh;overflow:auto;font-size:12px}#rideInfo{font-size:12px}}
 </style>
 <style>
 #vectors{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -120,13 +125,76 @@ summary{cursor:pointer;color:var(--accent)}
 #limb.visible{opacity:1}
 #limb:empty{display:none}
 @media(max-width:600px){#limb{font-size:9px}}
-#burn{touch-action:none;user-select:none;color:var(--gold)}
+#burn{touch-action:none;user-select:none;color:var(--gold);border-color:currentColor;min-width:128px}
+#burn kbd{font:600 11px monospace;padding:3px 5px;border:1px solid currentColor;border-radius:4px}
+@media(pointer:coarse),(max-width:700px){#burn kbd{display:none}}
+#burn.danger,#bottom #burn.danger.active{color:white;background:#892e1b;border-color:#ff9476}
+#bottom #burn.active{color:#061523}
+#crossing{margin:7px auto 0;padding:6px 10px;width:fit-content;background:#340e08ed;color:#ffceae;border:1px solid #ff7046;border-radius:8px;font-size:14px;text-wrap:balance}
+#crossing.safe{background:#05241eed;border-color:var(--go);color:var(--go)}
+#track .hazard{position:absolute;top:50%;margin:-5px;width:10px;height:10px;transform:rotate(45deg);background:#ff5422;border:1px solid #fff1bf;box-shadow:0 0 7px #ff5322}
+#trip:has(#crossing:not([hidden])) #tripNow{display:none}
+#crossing small:not([hidden]){display:block;font-size:12px;color:#ffddbb;margin-bottom:2px}
+.lava.flying #path polyline{stroke:#ffdc78;stroke-width:3;stroke-dasharray:4 6;opacity:1;filter:drop-shadow(0 1px 2px black)}
+#path .rock{fill:none;stroke:#ff8355;stroke-width:2.5;stroke-dasharray:7 3;filter:drop-shadow(0 1px 2px #000)}
+#path text{fill:#ffe1ca;font:bold 13px monospace;stroke:#28110a;stroke-width:4;paint-order:stroke}
 #match[aria-pressed=true]{background:var(--gold);color:#111}
 #bottom #tip span{padding:7px 16px;font-size:19px;font-weight:800}
 .flying #tutBtn,.flying #stats>span,.aiming #stats>span{display:none}
-#sound{font-size:12px;padding:0 9px}
+#audioControls{display:flex;align-items:center;flex:none;background:#061326ed;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#audioControls button,#stats #quit{display:grid;place-items:center;width:44px;height:44px;padding:0;flex:none}
+#audioControls button{border:0;background:transparent;color:#cee6ff;outline-offset:-3px}
+#audioControls button[hidden]{display:none}
+#audioControls .audioKey{border-left:1px solid var(--line)}
+#stats svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#stats #quit{background:#061326ed;color:#eaf4ff}
+#sound[aria-pressed=true] .silent,#sound[aria-pressed=false] .waves{display:none}
+#sound[aria-pressed=false]{color:var(--mute)}
+#audioControls #radioToggle[aria-pressed=true]{color:var(--accent);background:#11334b}
+#audioControls #radioToggle:disabled{background:#141d29;color:#727d8a;cursor:not-allowed}
+@media(hover:hover){
+  #audioControls button:enabled:hover{background:#193856;color:white}
+  #stats #quit:hover{border-color:#ff9479;color:#ffad93;background:#321e21}
+}
+#audioControls #lavaMusic{width:48px;color:#b7c6d6}
+#stats #lavaMusic svg{width:32px;height:22px;fill:currentColor;stroke:none}
+#lavaMusic .bars,#lavaMusic .slash{display:none}
+#audioControls #lavaMusic[data-state=playing]{color:var(--gold);background:#302311}
+#lavaMusic[data-state=playing] .bars,#lavaMusic:is([data-state=muted],[data-state=unavailable]) .slash{display:inline}
+#lavaMusic:not([data-state=playing]) .note{transform:translateX(7px)}
+#audioControls #lavaMusic[data-state=unavailable]{color:#ff9479}
+#lavaMusic rect{transform-origin:center bottom;transform-box:fill-box}
+@media(prefers-reduced-motion:no-preference){
+  #lavaMusic[data-state=playing] rect{animation:musicBars .51s ease-in-out infinite alternate}
+  #lavaMusic[data-state=playing] rect:nth-child(2){animation-delay:-.32s;animation-duration:.37s}
+  #lavaMusic[data-state=playing] rect:last-child{animation-delay:-.18s;animation-duration:.43s}
+}
+@keyframes musicBars{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@media(max-width:1300px){#stats{gap:7px}}
+@media(min-width:841px) and (max-width:1300px){
+  body.lava #pass{left:clamp(180px,100% - 810px,50% - 200px);right:410px;transform:none;width:auto;max-width:400px}
+}
+@media(min-width:601px) and (max-width:840px){body.lava #pass{left:156px;right:236px}}
+@media(max-width:840px){#stats:has(#lavaMusic:not([hidden]))>span{display:none}}
+@media(max-width:360px){
+  #audioControls button,#audioControls #lavaMusic,#stats #quit{width:40px}
+  #stats #lavaMusic svg{width:29px}
+}
+/* Station details only take up space when the radio is actually on. */
+#radioNow{position:fixed;left:12px;top:198px;display:grid;grid-template-columns:1fr auto;align-items:center;width:178px;padding-left:10px;border:1px solid var(--line);border-radius:12px;background:#061326ed;font-size:12px;text-shadow:none;overflow:hidden}
+#radioNow :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#radioNow b{color:var(--accent);align-self:end}
+#radioNow small{font-size:11px;font-weight:500;color:var(--mute);align-self:start}
+#radioNow button{grid-column:2;grid-row:1/3}
+#radio:not(.on) #radioNow,body:is(.aiming,.flying,.struck) #radioNow,#crew[open] ~ #stats #radioNow,.practice #radio{display:none}
+.practice #audioControls #sound{border:0}
+@media(max-width:600px){
+  #radioNow{left:8px;top:216px;width:154px}
+  body:not(.practice,.flying,.aiming,.struck):has(#radio.on) #toast{top:272px}
+}
+@media(max-height:540px) and (min-width:601px){#radioNow{left:116px;top:112px}}
 @media(max-width:700px){
- #stats{gap:5px}#sound{min-height:33px}#stats>span{display:none}
+ #stats{gap:6px}#stats>span{display:none}
  #tgtBox #drift{font-size:10px}#trip{top:77px}
  .flying #rideInfo{flex-basis:100%;display:flex;justify-content:space-between;gap:6px;align-items:center}
  .flying #rideInfo b{display:none}.flying #rideInfo label{max-width:44%}
@@ -139,10 +207,59 @@ summary{cursor:pointer;color:var(--accent)}
 </div>
 <div id="hud" hidden>
   <div id="tgtBox"><small id="tgtLbl">From home</small><div id="tgtDist">–</div><small id="drift"></small><span id="limb"></span></div>
-  <details id="crew"><summary id="online">Solo</summary><div id="list"></div></details>
-  <div id="stats"><span><b id="jumps" class="num">0</b><i id="jumpsWord">jumps</i></span><span><b id="timer" class="num">0:00</b></span><button class="btn" id="sound" title="Suit audio (M)">Sound on</button><button class="btn" id="quit">Leave</button></div>
+  <details id="crew"><summary id="online">Joining…</summary><div id="list"></div></details>
+  <button id="ridePassport" class="btn" aria-haspopup="dialog">Passport <b>0</b></button>
+  <div id="stats"><span><b id="jumps" class="num">0</b><i id="jumpsWord">jumps</i></span><span><b id="timer" class="num">0:00</b></span>
+    <div id="audioControls" role="group" aria-label="Audio controls">
+      <div id="radio">
+        <button id="radioToggle" aria-label="Live radio" aria-pressed="false" title="Live FM radio from the ground below you. Plays from the station’s own server.">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 7 14-5"/><rect x="2" y="7" width="20" height="14" rx="3"/>
+            <circle cx="8" cy="14" r="3"/><path d="M14 12h5m-5 4h3"/>
+          </svg>
+        </button>
+        <div id="radioNow">
+          <b></b><small class="num"></small>
+          <button aria-label="Next station" title="Next station">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7-10 7zM19 5v14"/></svg>
+          </button>
+        </div>
+      </div>
+      <button class="audioKey" id="lavaMusic" hidden aria-label="Lava music" aria-pressed="false">
+        <svg viewBox="0 0 34 23" aria-hidden="true">
+          <path class="note" d="M6 5 18 2v13a4 3 0 1 1-2-2.6V7L8 9v9a4 3 0 1 1-2-2.6Z"/>
+          <g class="bars"><rect x="21" y="10" width="3" height="9" rx="1.5"/><rect x="25.5" y="4" width="3" height="15" rx="1.5"/><rect x="30" y="7" width="3" height="12" rx="1.5"/></g>
+          <path class="slash" d="m7 3 19 17" stroke="currentColor" stroke-width="2.5"/>
+        </svg>
+      </button>
+      <button class="audioKey" id="sound" aria-label="All sound" aria-keyshortcuts="M" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+    </div>
+    <button class="btn" id="quit" aria-label="Leave game" title="Leave game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h12m-5-5 5 5-5 5"/></svg>
+    </button>
+  </div>
 </div>
 <div id="bottom" hidden>
+  <section id="stops" hidden aria-label="Wandering goals">
+    <div class="stopPanel">
+      <div id="threeStops">
+        <div class="stopLine"><strong id="stopTitle"></strong><span id="stopFuel"></span><button id="stopToggle"></button></div>
+        <div id="routes" hidden>
+          <button id="cheapRoute"></button><button id="wideRoute" hidden></button>
+        </div>
+        <small id="routeHint"></small>
+      </div>
+      <div id="dailyObjective" role="status">
+        <strong>Daily</strong><span id="dailyGoal"></span><b id="dailyProgress"></b>
+      </div>
+    </div>
+  </section>
   <div id="tip" role="status" aria-atomic="true" hidden><span></span></div>
   <div id="rideInfo"><b id="ride"></b><span id="range"></span><label>Fuel <meter id="fuel" min="0" max="1" low="0.25" high="0.5" optimum="1" value="1"></meter></label></div>
   <button class="btn" id="tutBtn" aria-haspopup="dialog">How to play</button>
@@ -150,12 +267,13 @@ summary{cursor:pointer;color:var(--accent)}
   <button class="btn" id="hook" title="The hook that keeps you at the satellite (H)" hidden>Unhook</button>
   <button class="btn" id="jump">Easiest jump</button>
   <button class="btn" id="match" hidden>Match velocity</button>
+  <button class="btn" id="burn" hidden aria-pressed="false"><span>Hold to thrust</span><kbd>Space</kbd></button>
   <button class="btn" id="handBtn" title="The suit flies the next jump by itself">Autopilot</button>
   <button class="btn" id="lamp" aria-pressed="false" title="Helmet lights (L)">Lights</button>
   <button class="btn" id="viewBtn">Map view</button>
 </div>
-<div id="trip" hidden><div><span id="tripFrom"></span><span id="tripTo"></span></div><div id="track"><i></i><b></b></div><small id="tripNow" class="num"></small></div>
-<svg id="path" aria-hidden="true" hidden><polyline/></svg>
+<div id="trip" hidden><div><span id="tripFrom"></span><span id="tripTo"></span></div><div id="track"><i></i><b></b></div><small id="tripNow" class="num"></small><div id="crossing" role="status" hidden></div></div>
+<svg id="path" aria-hidden="true" hidden><polyline/><g id="rocks"></g></svg>
 <div class="aim" id="aimT" hidden></div><div class="aim" id="aimV" hidden></div><div class="aim" id="aimA" hidden><i>➤</i><b class="num"></b></div>
 <div id="pass" role="group" aria-label="Space junk" hidden><b id="passT"></b><span id="passP"></span><div><button class="btn hot" id="passGo"></button><button class="btn" id="passSim"></button></div></div>
 <svg id="coach" viewBox="-29 -29 58 58" aria-hidden="true" hidden><symbol id="hand" viewBox="0 0 40 48" width="40" height="48" x="-12" y="-3" overflow="visible"><path d="M9 6a4 4 0 0 1 8 0v15l3-1c3-1 5 0 6 2 3-1 5 0 6 2 3 0 4 2 4 5v7c0 7-5 11-12 11-6 0-9-2-12-7L4 29c-2-4 2-7 5-4z" fill="#fff" stroke="#0a1730" stroke-width="2" stroke-linejoin="round"/></symbol><circle r="22"/><use href="#hand"/></svg>
@@ -214,7 +332,13 @@ summary{cursor:pointer;color:var(--accent)}
 #cardStart h1 span{display:block;color:white}
 #cardStart .kicker{font:600 clamp(10px,.82vw,15px) monospace;color:#b7cfdf;letter-spacing:.15em}
 .kicker::before{content:"";display:inline-block;background:#ff5722;width:26px;height:4px;vertical-align:middle;margin-right:12px}
-#launch[hidden]{display:none}
+#entry:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:374px;max-width:100%}
+#entry > button{flex:1 1 calc(50% - 5px)}
+#practiceNote{flex:0 0 100%;color:#d5e4f4;font-size:13px;text-shadow:0 1px 4px #000}
+#practiceNote:empty{position:absolute}
+#entry #tryJump{background:#071a30d9;border:1px solid #91bddb;border-radius:4px;padding:0 18px;color:white;font:800 14px Arial;letter-spacing:.05em;text-transform:uppercase}
+#entry #tryJump:hover{background:#163554;border-color:white}
+#tryJump[aria-busy=true]{cursor:progress;color:var(--accent)}
 #goRow{position:sticky;bottom:0;z-index:1;margin:10px -24px -24px;padding:12px 24px calc(12px + env(safe-area-inset-bottom));background:#04101f;border-top:1px solid #869db34a;border-radius:0 0 12px 12px} /* in view however long the page is */
 #launch,#go{background:#fe5724;border:0;border-radius:4px;color:white;font:800 15px Arial;letter-spacing:.08em;text-transform:uppercase;padding:0 23px}
 #launch:after{content:"→";font-size:24px;margin-left:32px}
@@ -230,9 +354,10 @@ summary{cursor:pointer;color:var(--accent)}
 #modeTag{position:fixed;z-index:3;left:0;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;min-width:44px;padding:14px 10px;border:1px solid #ff8a66;border-right:0;border-radius:12px 0 0 12px;background:#b93411e6;color:white;font-weight:700;font-size:14px}
 #modeTag[hidden]{display:none}
 .lava #modeTag{background:#0b2541e6;border-color:#5ebdfd88}
-#about{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:5vw;background:transparent;border:0;color:#c6d7eb;padding:0;min-height:44px;font:600 14px Inter,sans-serif;cursor:pointer;text-shadow:0 1px 4px #000}
-#about:hover,#about:focus-visible{color:white;text-decoration:underline;text-underline-offset:4px}
-#launch[hidden]+#about{display:none}
+#menuLinks{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:5vw;display:flex;gap:24px;white-space:nowrap}
+#menuLinks button{background:transparent;border:0;color:#c6d7eb;padding:0;min-height:44px;font:600 14px Inter,sans-serif;cursor:pointer;text-shadow:0 1px 4px #000}
+#menuLinks button:is(:hover,:focus-visible){color:white;text-decoration:underline;text-underline-offset:4px}
+#entry[hidden]+#menuLinks{display:none}
 #cardStart:has(#setup:not([hidden])){padding:24px;background:#04101feb;border:1px solid #869db34a;border-radius:12px;width:min(440px,45vw);text-align:center}
 #setup p{font-size:14px}
 #cardStart:has(#setup:not([hidden])) h1{font-size:32px;margin:20px 0}
@@ -244,9 +369,11 @@ summary{cursor:pointer;color:var(--accent)}
   #screen:has(#cardStart:not([hidden])){align-items:flex-start;background:linear-gradient(#02091699,transparent 38%);padding:6vh 5vw}
   #cardStart{width:100%;text-align:center}
   #cardStart h1{font-size:12vw;margin:16px 0}
-  #launch,#about{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap}
-  #about{bottom:calc(6px + env(safe-area-inset-bottom))}
-  #launch{bottom:calc(54px + env(safe-area-inset-bottom))}
+  #entry,#menuLinks{position:fixed;left:50%;transform:translateX(-50%)}
+  #menuLinks{bottom:calc(6px + env(safe-area-inset-bottom))}
+  #entry:not([hidden]){bottom:calc(54px + env(safe-area-inset-bottom));width:min(94vw,374px);justify-content:center;row-gap:8px}
+  #entry button{padding:0 12px}
+  #launch:after{margin-left:8px}
   #cardStart:has(#setup:not([hidden])){width:100%}
 }
 #cardStart:has(#setup:not([hidden])){margin-block:auto}
@@ -256,6 +383,8 @@ summary{cursor:pointer;color:var(--accent)}
 #modeDialog{padding:24px}
 #modeDialog h2{font-size:22px;line-height:1.25;margin:0;outline:none}
 #modeDialog p{margin:12px 0 0;color:#c6d7eb;white-space:pre-line}
+#modeDialog #modeScore{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+#modeDialog #modeTip{background:#102743;color:var(--ink);padding:12px;border-radius:10px}
 #credits{padding:24px;text-align:left;line-height:1.55;font-size:14px}
 #credits h2{font-size:22px;margin:0}
 #credits p{color:var(--mute)}
@@ -268,9 +397,8 @@ summary{cursor:pointer;color:var(--accent)}
 #guide ol{display:grid;list-style:none;padding:0;margin:10px 0 0;text-align:center;font:800 20px/1.3 system-ui}
 #guide:not(.on) ol{font-size:15px} /* all the steps, if the clip does not play */
 #guide.on li{grid-area:1/1;visibility:hidden}#guide.on li.now{visibility:visible}
-@media(min-aspect-ratio: 92/100){#setup #guide{position:fixed;z-index:1;top:max(20px,5vh);right:1.5vw;width:min(24vw,380px);margin:0;padding:12px}} /* beside the astronaut */
-#guide label{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
-#guide input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+#hintSetting{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:14px;min-height:44px}
+#showTips{accent-color:var(--accent);width:18px;height:18px;margin:0}
 /* The same hand, over the live game: what to do now. */
 #coach{position:fixed;z-index:4;left:0;top:0;width:58px;height:58px;pointer-events:none;overflow:visible;filter:drop-shadow(0 2px 5px #000c)}
 #coach[hidden]{display:none}
@@ -298,11 +426,83 @@ summary{cursor:pointer;color:var(--accent)}
 .aiming #tutBtn,.firstJump:not(.lava) #pass:not(.hit),.firstJump #facts{display:none}
 #bottom .nextAction:enabled{background:var(--gold);border-color:var(--gold);color:#071529;box-shadow:0 0 16px #ffc14d40}
 #bottom #burn.active{background:var(--go)}
+#bottom #stops{flex:0 0 100%;pointer-events:none}
+.stopPanel,#report{background:#061326f5;color:var(--ink);border:1px solid #53728d;border-radius:16px;margin:auto}
+.stopPanel{pointer-events:auto;max-width:468px;padding:4px 12px 8px;font-size:13px}
+.stopLine,#routes:not([hidden]),#legs li{display:flex;align-items:center;gap:8px}
+.stopLine strong,#report h2,#cheapRoute b{color:var(--go)}
+#stopToggle{margin-left:auto;color:var(--mute);min-height:40px;padding:0 6px;border:none;background:transparent;text-decoration:underline}
+#toast{white-space:pre-line}
+#routes button{flex:1;min-width:0;background:#102743;border:1px solid #36536f;border-radius:10px;padding:7px;text-align:left;font-size:12px}
+#routes button:hover,#routes button:focus-visible{border-color:var(--gold)}
+#routes b,#routes span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#routes b{color:var(--gold);font-size:13px}
+#routeHint{display:block;color:#c6d7eb;font-size:12px}
+#routes:not([hidden]) + small{margin-top:5px}
+.aiming #stops,.flying #stops{display:none}
+#report{width:min(410px,94vw);padding:22px;text-align:center}
+#report::backdrop{background:#020714bf}
+#report h2{margin:0;outline:none}
+.practice :is(#viewBtn,#lamp,#handBtn,#hook,#tutBtn,#modeTag,#crew,#facts,#pass,#stops,#match,#stats>span,#labels){display:none}
+.practice:has(#lesson[open]) :is(#bottom,#hud){visibility:hidden}
+.practice:not(.flying) #range{color:var(--accent)}
+.practice #jump{color:var(--accent);border-color:#72ddff99}
+#lesson{width:min(410px,94vw);padding:24px;text-align:center;border:1px solid #53728d;border-radius:16px;background:#061326f5;color:var(--ink)}
+#lesson::backdrop{background:#020714aa}
+#lesson h2{margin:6px 0;white-space:pre-line;overflow-wrap:anywhere;outline:none;font-size:24px;line-height:1.2}
+#lesson p{margin:10px 0;text-wrap:balance}
+#lessonFact{white-space:pre-line;color:var(--go);font-weight:700}
+#lessonTip{font-size:14px;color:#c6d7eb}
+#lesson form{display:grid;gap:6px;margin-top:20px}
+#lesson [value=menu]{background:transparent;border:0;color:#c6d7eb}
+#lesson [value=menu]:hover{color:white;text-decoration:underline}
+#legs{padding:0;text-align:left;max-height:40vh;overflow:auto}
+#legs li{padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+#legs span{flex:1;overflow-wrap:anywhere}
+#legs b{color:var(--gold)}
+@media(max-width:600px){
+  .stopPanel{font-size:12px;padding:0 8px 6px}
+  body:has(#stops:not([hidden])) #facts{bottom:auto;top:158px}
+}
+@media(max-height:540px){
+  #bottom{gap:4px;padding:4px}
+  .stopPanel{max-width:620px;padding:0 8px}
+  #routes:not([hidden]){margin-bottom:4px}
+  #routes span{display:none}
+  #routes:not([hidden]) + small{display:none}
+}
 </style>
-<dialog id="guideDialog" aria-labelledby="guideTitle"><form method="dialog"><button class="btn hot">Back to game</button></form></dialog>
-<dialog id="modeDialog" aria-labelledby="modeTitle" aria-describedby="modeText">
+<dialog id="lesson" aria-labelledby="lessonStage lessonTitle" aria-describedby="lessonFact lessonTip">
+  <div class="kicker" id="lessonStage"></div>
+  <h2 id="lessonTitle" tabindex="-1" autofocus></h2>
+  <p id="lessonFact"></p>
+  <p id="lessonTip"></p>
+  <form method="dialog">
+    <button class="btn hot" id="lessonAction"></button>
+    <button class="btn" value="menu">Main menu</button>
+  </form>
+</dialog>
+<dialog id="report" aria-labelledby="reportTitle">
+  <h2 id="reportTitle" tabindex="-1" autofocus>Three stops complete</h2>
+  <p id="totalBurn"></p>
+  <ol id="legs"></ol>
+  <p id="reportDiscovery" hidden></p>
+  <form method="dialog" class="row"><button class="btn" value="done">Keep exploring</button><button class="btn hot" value="again">Fly again</button></form>
+</dialog>
+<dialog id="guideDialog" aria-labelledby="guideTitle">
+  <section id="guide">
+    <h2 id="guideTitle">How to play</h2>
+    <video muted loop playsinline preload="none" aria-label="A jump in the game, step by step"></video>
+    <ol><li data-at="0">Tap a green ring</li><li data-at="1.73">Drag onto it</li><li data-at="3.87">Hold to thrust</li><li data-at="8.97">Hold to brake</li><li data-at="13.17">Hook onto the rail</li></ol>
+    <small>Hold Space or press and hold the sky to thrust. Release to coast.</small>
+  </section>
+  <form method="dialog"><button class="btn hot">Back to game</button></form>
+</dialog>
+<dialog id="modeDialog" aria-labelledby="modeTitle" aria-describedby="modeScore modeText modeTip">
   <h2 id="modeTitle" tabindex="-1" autofocus></h2> <!-- has the focus, so that a Space still held from flying presses no button -->
+  <p id="modeScore" hidden></p>
   <p id="modeText"></p>
+  <p id="modeTip" hidden></p>
   <form method="dialog" class="row"><button class="btn">Keep wandering</button><button class="btn hot" id="modeGo" value="lava"></button></form>
 </dialog>
 <dialog id="credits" aria-labelledby="creditsTitle">
@@ -310,27 +510,35 @@ summary{cursor:pointer;color:var(--accent)}
   <p>Satellite Jumper estimates satellite positions from published orbital data. You can jump up to <span id="reachTxt">800 km</span> in low orbit and Floor Is Lava, or <span id="highReach"></span> in high orbit.</p>
   <p>NASA provides Earth imagery. The aurora forecast comes from NOAA’s Space Weather Prediction Center.</p>
   <p><a href="https://clouds.matteason.co.uk/">Live Cloud Maps</a> contains modified EUMETSAT data. The backup cloud map comes from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0).</p>
+  <p>Live radio comes from the community directory <a href="https://www.radio-browser.info">Radio Browser</a>. Each station plays from its own server, which sees your IP address.</p>
+  <p>Floor Is Lava features <a href="https://www.tomlehrersongs.org/we-will-all-go-together-when-we-go/">We Will All Go Together When We Go</a> by Tom Lehrer, from <i>The Remains of Tom Lehrer</i>. The spoken introduction was removed and the closing applause fades out.</p>
   <form method="dialog"><a href="tracker/">Explore the orbit tracker ↗</a><button class="btn" autofocus>Close</button></form>
 </dialog>
 <div id="screen">
   <div class="card" id="cardStart">
     <div class="kicker">1× REAL TIME · <span id="countTxt">…</span> OBJECTS<i id="wait" role="progressbar" aria-label="Loading"></i></div>
     <h1>Satellite <span>Jumper</span></h1>
-    <button id="launch" class="btn big">Play</button>
-    <button id="about" type="button" aria-haspopup="dialog" aria-controls="credits">About &amp; Credits</button>
+    <div id="entry">
+      <button id="launch" class="btn big">Play</button>
+      <button id="tryJump" class="btn big" aria-describedby="practiceNote">Tutorial</button>
+      <small id="practiceNote" role="status"></small>
+      <div id="explore">
+        <button id="openPassport" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="4.5"/><path d="M8 18h8M8 10h8M12 6q-4 4 0 8q4-4 0-8"/></svg>
+          <span>Passport<small id="passportCount">Your discoveries</small></span>
+        </button>
+      </div>
+    </div>
+    <div id="menuLinks">
+      <button id="about" type="button" aria-haspopup="dialog" aria-controls="credits">About &amp; Credits</button>
+    </div>
     <div id="setup" hidden>
     <div id="modes" role="group" aria-label="Choose a mode">
       <button class="mode" data-orbit="low"><b>Wandering</b><span>No clock. Low or high orbit.</span></button>
-      <button class="mode hotFloor" data-orbit="lava"><b>Floor Is Lava</b><span><strong>Low orbit only.</strong> 15 seconds to leave each satellite.</span></button>
+      <button class="mode hotFloor" data-orbit="lava"><b>Floor Is Lava</b><span><strong>Low orbit only.</strong> Launch in 15 seconds. Coast past the rocks.</span></button>
     </div>
     <div class="picks" id="picks" role="group" aria-label="Choose an orbit"></div>
-    <section id="guide">
-      <h2 id="guideTitle">How to play</h2>
-      <video muted loop playsinline preload="none" aria-label="A jump in the game, step by step"></video>
-      <ol><li data-at="0">Tap a green ring</li><li data-at="1.73">Drag onto it</li><li data-at="3.87">Hold to fly</li><li data-at="8.97">Hold to brake</li><li data-at="13.17">Hooked on: refuel</li></ol>
-      <small>Or hold the sky and fly anywhere</small>
-      <label><input type="checkbox" id="showTips"> Show me as I play</label>
-    </section>
+    <label id="hintSetting"><input type="checkbox" id="showTips"> Show flight hints</label>
     <p><label>Your location <input id="where" placeholder="34.05, -118.24" autocomplete="off" spellcheck="false" aria-describedby="whereMsg"></label> <button class="btn" id="locate" type="button">Locate me</button><br><small id="whereMsg"></small></p>
     <details id="me"><summary>
       <svg viewBox="0 0 36 36" aria-hidden="true" fill="currentColor" stroke="#b3d9fa" stroke-width="1.2">
@@ -357,7 +565,14 @@ summary{cursor:pointer;color:var(--accent)}
 <script src="eva.js"></script>
 <script src="facts.js"></script>
 <script src="flight.js"></script>
+<script src="countries.js"></script>
+<script src="passport.js"></script>
+<script src="daily.js"></script>
+<script src="practice.js"></script>
+<script src="stops.js"></script>
 <script src="suit.js"></script>
+<script src="lava-music.js"></script>
+<script src="radio.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -427,6 +642,14 @@ const player = new THREE.Sprite(display(new THREE.SpriteMaterial({sizeAttenuatio
   x.beginPath(); x.arc(64, 64, 9, 0, Math.PI * 2); x.fill();
 })})));
 player.renderOrder = 10; player.visible = false; player.layers.set(sky.UI); scene.add(player);
+// Each jump of a run makes an astronaut glow brighter, for everyone to see; a lost run puts it out. The first jumps show most.
+const glowOf = jumps => 1 - Math.exp(-(jumps || 0) / 6);
+player.add(new THREE.Sprite(display(new THREE.SpriteMaterial({sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, color: GLOW, map: glowTexture()}))));
+player.children[0].renderOrder = 9; player.children[0].layers.set(sky.UI);
+function shine(marker, jumps) {
+  const halo = marker.children[0], g = glowOf(jumps);
+  halo.visible = g > 0; halo.material.opacity = g; halo.scale.setScalar(1.5 + 2 * g);
+}
 const trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(32 * 3), 3)), display(new THREE.LineBasicMaterial({color: '#ffc14d', transparent: true, opacity: 0.8})));
 trail.visible = false; trail.frustumCulled = false; trail.layers.set(sky.UI); scene.add(trail);
 
@@ -437,7 +660,10 @@ let offset = 0, skew = 0, baseMs = Date.now(), needFull = true;
 // Date.now() counts whole milliseconds, up to a seventh of a frame out, which shows as judder at 200 times real time: so
 // time runs on the frames' own clock, tick, set right (epoch) whenever the computer's clock has moved.
 let epoch = Date.now() - performance.now(), tick = performance.now();
-const realNow = () => epoch + (document.hidden ? performance.now() : tick) + offset, simNow = () => realNow() + skew + (flight ? flight.ahead * 1000 : 0);
+const realNow = () => epoch + (document.hidden ? performance.now() : tick) + offset;
+function simNow() {
+  return realNow() + skew + (flight ? flight.ahead * 1000 : 0);
+}
 document.addEventListener('visibilitychange', () => { needFull = true; });
 const jdOf = ms => ms / 864e5 + 2440587.5;
 const tRel = ms => (ms - baseMs) / 1000;
@@ -523,6 +749,7 @@ function buildPoints() {
 }
 
 // ---------- data ----------
+let liveCatalog;
 async function loadData() {
   const res = await fetch('data/objects.csv');
   if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -534,6 +761,9 @@ async function loadData() {
     const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
     text = new TextDecoder().decode(all);
   } else text = await res.text();
+  liveCatalog = await parseCatalog(text, go);
+}
+async function parseCatalog(text, go) {
   const lines = text.trim().split('\n'); lines.shift();
   const list = [];
   for (let s = 0; s < lines.length; s += 2000) {
@@ -545,17 +775,22 @@ async function loadData() {
         list.push({id: +f[0], name: f[1], cat: ci < 0 ? CAT_KEYS.indexOf('other') : ci, n: +f[4], e: +f[5], rec});
       } catch (e) { /* skip malformed element set */ }
     }
-    go.textContent = `Setting up ${list.length.toLocaleString()} orbits…`;
+    if (go) go.textContent = `Setting up ${list.length.toLocaleString()} orbits…`;
     await new Promise(r => setTimeout(r, 0));
   }
   list.sort((a, b) => (a.e > 0.02) - (b.e > 0.02));
+  return list;
+}
+function installCatalog(list) {
   sats = list; N = sats.length; ECC = sats.findIndex(s => s.e > 0.02); if (ECC < 0) ECC = N;
   P0 = new Float32Array(N * 3); AX = new Float32Array(N * 3); W = new Float32Array(N); T0 = new Float32Array(N); ST = new Float32Array(N); BASE = new Float32Array(N);
   sats.forEach((s, i) => byId.set(s.id, i));
+  buildPoints();
 }
 
 // ---------- game state ----------
 let phase = 'menu', mode = 'map', pref = 'ride', orbitKey = 'low', plat = -1, flight = null;
+let practice = null; // Only the tutorial runs without a home location or multiplayer.
 let perch = null, stay = 0, give = 0, best = 0; // perch: how you float at satellite plat between jumps (aboard in flight.js); in the lava game: stay, give: s until impact and km/s it still has for you
 try { best = +localStorage.getItem('jumper.moltenBest') || 0; } catch {}
 let jumps = 0, tStart = 0, cands = [], reachAt = 0, fuel = TANK;
@@ -568,6 +803,7 @@ const presence = createPresence(() => ({
   name: $('#callsign').value,
   from: sats[flight ? flight.from : plat].id,
   to: sats[flight ? flight.to : plat].id,
+  jumps,
   // The crossing. The last metres after it take as long as you like: others see you beside the satellite, and on its hook once you publish that you are.
   start: flight ? Math.max(flight.t0 * 1000, realNow() - 15000) : 0,
   end: flight ? Math.max(flight.t1 * 1000, realNow() - 14000) : 0
@@ -581,13 +817,18 @@ const presence = createPresence(() => ({
   needFull = true;
 });
 
-function updateCrew(players, self) {
-  $('#online').textContent = self ? `${players.length} online` : 'Solo · offline';
+// Whoever has the most jumps in the room wears the crown. It takes one more jump than the
+// holder to win it. ponytail: someone who joins during a tie may see it on the other one until the tie breaks; the server would have to keep the crown.
+let leader = null, crowned = false;
+function updateCrew(players, self, status) {
+  const top = players.length > 1 ? players.reduce((a, p) => { const d = (p.jumps || 0) - (a?.jumps || 0); return d > 0 || a && !d && p.id === leader ? p : a; }, null) : null;
+  leader = top?.id ?? null; crowned = !!top && top.id === self;
+  $('#online').textContent = self ? `${players.length} online` : status === 'joining' ? 'Joining…' : 'Offline';
   $('#list').replaceChildren();
   for (const [id, peer] of peers) {
     if (players.some(p => p.id === id)) continue;
     scene.remove(peer.sprite);
-    peer.sprite.material.dispose();
+    peer.sprite.material.dispose(); peer.sprite.children[0].material.dispose();
     labs.get(id)?.remove();
     labs.delete(id);
     peers.delete(id);
@@ -602,13 +843,15 @@ function updateCrew(players, self) {
         sprite.material = display(player.material.clone());
         sprite.material.color.set(0x80dbff);
         sprite.material.depthTest = true;
+        sprite.children[0].material = display(player.children[0].material.clone());
         scene.add(sprite);
         peers.set(p.id, peer = {sprite});
       }
       Object.assign(peer, {p, from, to});
+      shine(peer.sprite, p.jumps);
     }
     const row = document.createElement('button');
-    row.textContent = p.name + (self === p.id ? ' (you)' : '') + ' · ' +
+    row.textContent = (p.id === leader ? '👑 ' : '') + p.name + (self === p.id ? ' (you)' : '') + ' · ' +
       (p.from === p.to ? '' : '→ ') + (sats[to]?.name ?? '#' + p.to);
     row.disabled = to === undefined;
     row.onclick = () => {
@@ -651,11 +894,11 @@ function segMinR(ax, ay, az, bx, by, bz) {
   const k = Math.max(0, Math.min(1, -(ax * dx + ay * dy + az * dz) / L2));
   return Math.hypot(ax + dx * k, ay + dy * k, az + dz * k);
 }
-function reachOf(i, tr, far) { // far: however far away it is
+function reachOf(i, tr, far, p = PP, v = PV) { // far: however far away it is
   posAt(i, tr, tmp); velAt(i, tmp, tmpV);
-  const rx = tmp[0] - PP.x, ry = tmp[1] - PP.y, rz = tmp[2] - PP.z, d = Math.hypot(rx, ry, rz);
-  if (!(far || d <= REACH) || segMinR(PP.x, PP.y, PP.z, tmp[0], tmp[1], tmp[2]) < ATMOSPHERE_R) return null;
-  return {i, d, dv: tripCost(rx * R, ry * R, rz * R, (tmpV[0] - PV.x) * R, (tmpV[1] - PV.y) * R, (tmpV[2] - PV.z) * R)};
+  const rx = tmp[0] - p.x, ry = tmp[1] - p.y, rz = tmp[2] - p.z, d = Math.hypot(rx, ry, rz);
+  if (!(far || d <= REACH) || segMinR(p.x, p.y, p.z, tmp[0], tmp[1], tmp[2]) < ATMOSPHERE_R) return null;
+  return {i, d, dv: tripCost(rx * R, ry * R, rz * R, (tmpV[0] - v.x) * R, (tmpV[1] - v.y) * R, (tmpV[2] - v.z) * R)};
 }
 const used = new Set(); // satellites already visited, in the lava game
 // You are at satellite plat now: on its hook, as a jump left you (P), or else facing the way it flies.
@@ -666,15 +909,23 @@ function board(P) {
 // Floating at plat, dt s on: what the arm of the hook, or nothing, does to you, and what goes in and out of the tank.
 function float(dt) {
   const at = stateOf(plat, simNow()); if (!at) return; roam(); if (flight) return; propel(); perch.to(dt, at, sunV.toArray());
-  fuel = Math.max(0, fuel - perch.gas * GAS / 1000); perch.gas = 0;
+  const burn = Math.min(fuel, perch.gas * GAS / 1000);
+  if (stops && !stops.complete) stops.spent += burn;
+  fuel -= burn; perch.gas = 0;
   if (hit?.cloud && perch.hook()) perch.letGo();
   if (!lava()) { if (!perch.hook() && !hit?.cloud) return; fuel = Math.min(TANK, fuel + dt * REFUEL * (isJunk(sats[plat]) ? 0.25 : 1)); return; }
+  if (modeDialog.open) return; // The next Lava countdown waits for the retry decision.
+  if (pausedTargets) return resumeLaunch();
   if (stay > 0 && perch.hook()) { const x = Math.min(give, dt * FILL, TANK - fuel); fuel += x; give -= x; }
   // Unhooking cannot pause the countdown. Wait for the initial target only.
   if (jumps || stay < STAY || cands.length) {
     const before = stay; stay -= dt;
-    if (before > 0 && stay <= 0) { aiming = null; perch.letGo(); flash(.65); }
-    if (stay < -2) startOver('Lava caught you.');
+    if (before > 0 && stay <= 0) {
+      // The sky keeps moving during the breakup. Save the choices at zero.
+      expired = timeoutFeedback(aiming, updateReach(tRel(simNow())), fuel, byHand);
+      aiming = null; perch.letGo(); flash(.65);
+    }
+    if (stay < -2) startOver(expired);
   }
 
 }
@@ -689,13 +940,15 @@ function propel() {
 }
 function updateReach(tr) {
   ST.set(BASE); cands = [];
+  let cheapest = Infinity;
   for (const i of used) if (i !== plat && i !== flight?.from) ST[i] = 4;
   const free = !!flight?.sim.C && !flight.near && !flight.sim.out; // on the way: what you could still turn to, from where you are, at the speed you have
   if (free) PV.set(...flight.sim.now.me.v).divideScalar(R);
   if (phase === 'play' && (free || plat >= 0 && !flight)) {
     for (let i = 0; i < N; i++) {
       if (BASE[i] || i === (flight ? flight.from : plat) || used.has(i)) continue;
-      const c = reachOf(i, tr); if (!c || c.dv > fuel) continue;
+      const c = reachOf(i, tr); if (!c) continue;
+      if (c.dv > fuel) { cheapest = Math.min(cheapest, c.dv); continue; }
       cands.push(c); // cheapest first, for Easiest jump: it hardly moves past you, so the way there is nearly straight at it
     }
     // Never strand anyone: with a full tank and nothing in reach, the cheapest satellite beyond it will do, for the whole tank.
@@ -711,6 +964,7 @@ function updateReach(tr) {
   if (plat >= 0) ST[plat] = 4;
   if (flight && mode === 'ride') ST[flight.from] = ST[flight.to] = 4; // both are drawn as models
   if (geo) geo.getAttribute('aState').needsUpdate = true;
+  return cands[0]?.dv ?? cheapest; // include unaffordable targets for the timer debrief
 }
 let aiming = null; // the satellite you are aiming for, before you jump: {i, C: see track in flight.js, fill: how long you have held it, 0 to 1}
 let risk = {i: -1, at: 0}; // the jump you were last warned of
@@ -723,6 +977,7 @@ const steady = () => !!down && ptrs.size === 1 && Math.hypot(down.x - ptrs.value
 const offTo = (i, tr, dir) => { posAt(i, tr, tmp); return dir.angleTo(new THREE.Vector3(tmp[0] - PP.x, tmp[1] - PP.y, tmp[2] - PP.z)); }; // rad from dir
 let heldAt = 0;
 function roam() {
+  if (practice || document.querySelector('dialog[open]')) return;
   const can = !!perch && !perch.at.held && !perch.back && !aiming && mode === 'ride' && phase === 'play' && !hit?.lost && fuel > 0;
   heldAt = can && (burnKey || down?.hold || steady()) ? heldAt || performance.now() : 0; if (!heldAt || performance.now() - heldAt < 700) return;
   heldAt = 0; if (down) down.hold = down.spot = true; const tr = tRel(simNow()), way = burnKey ? rayAt(VW / 2, VH * .3) : rayAt(down.x, down.y), dir = new THREE.Vector3(...way);
@@ -755,21 +1010,40 @@ function jumpTo(i, hold, loose) { // hold: which way you aim, once you have (byH
   if (!c) { toast('Too far. Only green ones are in reach.'); return; }
   if (far) c.dv = Math.min(c.dv, TANK);
   const start = simNow() + LEAD * 1000, a = stateOf(plat, start), b = stateOf(i, start); if (!a || !b) return;
-  const sim = simulateHop(a, b, perch, fuel, (byHand || loose) && hold, loose);
+  const sim = simulateHop(a, b, perch, fuel, (practice || byHand || loose) && hold, loose);
   if (!sim) { if (loose) return; toast('No safe way there: gravity would pull you into the atmosphere. Try another.', 2600); return; }
   if (!hold && sim.short && !(risk.i === i && performance.now() - risk.at < 8000)) { // you may, but not by accident
     risk = {i, at: performance.now()}; toast(`${sim.need > TANK ? 'Crossing too fast' : 'Not enough fuel'}: it takes ${Math.ceil(100 * sim.need / TANK)}% of a tank, you have ${Math.floor(100 * fuel / TANK)}%. You would run dry and drift off for good. Tap it again to go anyway.`, 6000); return;
   }
-  if (byHand && !hold) { if (mode === 'map') setMode('ride', true); if (aiming?.i === i) return; aiming = {i, C: null, fill: 0}; $('#toast').classList.remove('on'); return; }
+  if (byHand && !hold) {
+    if (mode === 'map') setMode('ride', true);
+    if (aiming?.i === i) return;
+    aiming = {i, C: null, fill: 0};
+    $('#toast').classList.remove('on');
+    return;
+  }
   const t0 = realNow() / 1000;
   flight = {from: plat, to: i, t0, t1: t0 + LEAD + sim.plan.wall.at(-1), sim, i: 0, w: -LEAD, bar: 0, ahead: 0, rate: 1, fuel, start, wild: loose, gap: loose && c.d * R * 1000}; // start: ms, when its clock was 0
+  const cheapest = cands[0];
+  if (cheapest && cheapest.i !== i && cheapest.dv < Math.min(c.dv, sim.need)) flight.cheaper = cheapest.dv;
   const plan = sim.plan, line = trail.geometry.getAttribute('position'); // the path you would take with a perfect aim
+  if (lava()) flight.crossing = planCrossing(plan, !!sim.C);
   for (let j = 0; j < 32; j++) line.setXYZ(j, ...plan.p[Math.round(j / 31 * (plan.n - 1))].map(x => x / R));
   line.needsUpdate = true;
   presence.publish(); $('#toast').classList.remove('on');
   $('#tripFrom').textContent = sats[plat].name; $('#tripTo').textContent = sats[i].name; $('#trip').hidden = false; document.body.classList.add('flying');
   for (const u of $('#track').querySelectorAll('u')) u.remove();
   if (!loose) plan.phase.forEach((p, k) => { if (k && p !== plan.phase[k - 1]) { const u = document.createElement('u'); u.style.left = 100 * along(plan, plan.wall[k]) + '%'; $('#track').append(u); } }); // a mark where each part of the trip begins
+  if (flight.crossing) {
+    const c=flight.crossing;
+    c.marker=document.createElement('span');
+    c.marker.className='hazard';
+    $('#track').append(c.marker);
+    c.range=document.createElement('small');
+    c.range.setAttribute('aria-hidden','true');
+    c.message=document.createElement('span');
+    $('#crossing').replaceChildren(c.range,c.message);
+  }
   hop = {km: c.d * R, s: plan.t.at(-1), rel: Math.hypot(...b.v.map((x, j) => x - a.v[j])), g: plan.peak / 9.80665, dv: plan.dv.at(-1), low: plan.low - R}; showFact(hopFact(hop));
   plat = -1; perch = null; updateReach(tr);
 }
@@ -790,6 +1064,53 @@ function progress() {
   return along(P,P.wall[lo]);
 }
 const along = (S, w) => 0.8 * (LEAD + w) / (LEAD + S.wall.at(-1)); // how far along the bar: the crossing fills four fifths of it
+// Rocks drift across two points on the uninterrupted burn. All positions here
+// are in metres relative to the departure satellite, in inertial axes.
+function planCrossing(plan, manual) {
+  const rocks = [], route = [];
+  const first = plan.phase.indexOf(1);
+  if (first < 0) return null;
+  const start = new THREE.Vector3().fromArray(plan.a[first]);
+  let next = 0;
+  for (let i = first; i < plan.n && rocks.length < 2; i++) {
+    const center = new THREE.Vector3().fromArray(plan.a[i]).negate();
+    const distance = center.clone().add(start).length();
+    if (distance >= next) { route.push(center); next = distance + 4; }
+    if (distance < (rocks.length ? 92 : 44)) continue;
+    const side = new THREE.Vector3().crossVectors(start, center);
+    if (side.lengthSq() < 1e-6) side.crossVectors(center, Math.abs(center.x) < .8*center.length() ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0));
+    const speed = 6, radius = rocks.length ? 3.6 : 2.8;
+    // Autopilot takes a clear window. Manual pilots choose when to burn.
+    const time = plan.t[i] - (manual ? 0 : 3);
+    rocks.push({center, time, radius, velocity:side.setLength(speed).multiplyScalar(rocks.length ? -1 : 1),
+      at:new THREE.Vector3(), local:new THREE.Vector3(), fraction:along(plan, plan.wall[i]),
+      clears:time+(radius+1.5)/speed});
+  }
+  return rocks.length ? {rocks,route,until:rocks.at(-1).clears} : null;
+}
+// Sweep the whole frame so time-lapse and dropped frames cannot skip a hit.
+function rockContact(a,b,radius) {
+  const step = b.clone().sub(a);
+  const t = THREE.MathUtils.clamp(-a.dot(step)/(step.lengthSq() || 1),0,1);
+  return step.multiplyScalar(t).add(a).lengthSq() <= radius*radius;
+}
+function advanceCrossing(f,elapsed,deck) {
+  const c=f.crossing;
+  if (!c) return;
+  c.left=c.until-elapsed;
+  for (const rock of c.rocks) {
+    rock.at.copy(rock.center).addScaledVector(rock.velocity, elapsed-rock.time).add(deck);
+    if (f.sim.C && rockContact(rock.previous || rock.at,rock.at,rock.radius+.65)) f.rockHit=true;
+    (rock.previous ??= new THREE.Vector3()).copy(rock.at);
+  }
+  if (!f.rockHit && (c.left < -3 || f.near)) clearCrossing(f);
+}
+function clearCrossing(f) {
+  f?.crossing?.marker?.remove();
+  if(f) f.crossing=null;
+  $('#crossing').hidden=true;
+  $('#rocks').replaceChildren();
+}
 const FLYING = ['Pushing off', 'Speeding up', 'Coasting', 'Ready to brake', 'Braking with the front jets', 'Pulling alongside', 'Out of fuel · adrift']; // the phases of flight.js
 function stateOf(i, ms) { // satellite i from its elements, in full precision: {p: km, v: km/s}, scene axes
   const s = SAT.sgp4(sats[i].rec, (jdOf(ms) - sats[i].rec.jdsatepoch) * 1440), f = o => [o.x, o.z, -o.y];
@@ -804,6 +1125,7 @@ let passes = [], scan = null, scanAt = 0, scanFrom = -1, skipTo = 0, hit = null,
 const cloudPts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(800 * 3), 3)), display(new THREE.PointsMaterial({color: '#ff7a3c', size: 3.5, sizeAttenuation: false, transparent: true, opacity: .95})));
 cloudPts.visible = false; cloudPts.frustumCulled = false; cloudPts.layers.set(sky.UI); scene.add(cloudPts);
 function search() { // a few ms a frame, again when you land somewhere else or a third of the time looked at is over
+  if (practice) return;
   const ms = simNow(); if (orbitKey !== 'low' || flight || plat < 0 || hit) return;
   if (scanFrom !== plat || ms > scanAt + LOOK * 2e4) {
     scanFrom = plat; scanAt = ms; const tr = tRel(ms), junk = [], near = [plat];
@@ -827,7 +1149,11 @@ function runClock(dt, real) { // real: how long the last frame truly took, s. Sl
   if (flight) {
     const k = flight.rate / (flight.slow || 1), t = hit && (hit.ms - ms) / 1000 + (hit.cloud ? 0 : real); flight.slow = 1;
     // Stretch the departure playback near impact, keeping simulation time and the sky in sync.
-    if (lava() && flight.w > 0 && flight.w < 3.2 && !flight.wild && !flight.sim.C && !calm.matches) {
+    if (flight.crossing && flight.sim.C && flight.w>0 && flight.crossing.left>0) {
+      flight.slow = Math.min(1,1.6/k);
+      const wait = (1-flight.slow)*real;
+      flight.t0 += wait; flight.t1 += wait; skew -= wait*1000;
+    } else if (lava() && flight.w > 0 && flight.w < 3.2 && !flight.wild && !flight.sim.C && !calm.matches) {
       const w = flight.w, ease = THREE.MathUtils.smoothstep;
       flight.slow = 1 - .92 * ease(w, 1.15, 2.2) * (1 - ease(w, 2.42, 2.94));
       const wait = (1 - flight.slow) * real;
@@ -861,7 +1187,7 @@ function runDebris() { // after the clock and the flight: where the pieces are n
   const ms = simNow(); chunks.n = 0; if (hit && !hit.cloud && ms >= hit.ms) strike();
   if (!hit?.cloud) return;
   if (hit.lost && performance.now() - hit.lost > 4200) {
-    mend(); flash(.8); jumps = 0; $('#jumps').textContent = '0'; $('#jumpsWord').textContent = 'jumps';
+    mend(); flash(.8); jumps = 0; resetStops(!!stops); $('#jumps').textContent = '0'; $('#jumpsWord').textContent = 'jumps'; presence.publish();
     toast('Nobody survives that. It was a simulation: the satellite is whole again, and your jumps start over.', 4200); return;
   }
   const now = scatter(hit.cloud, Math.max(0, (ms - hit.ms) / 1000)), at = cloudPts.geometry.getAttribute('position'), o = now[0].p, from = flight?.from === hit.sat ? now3.a : [0, 0, 0], close = flight?.from === hit.sat || hit.lost; let n = 0;
@@ -879,7 +1205,7 @@ function showPass() { // the card at the top, ten times a second
   if (lava() && phase === 'play') { // the clock of the lava game
     $('#pass').hidden = !perch; $('#pass').classList.toggle('hit', !!perch && stay < 6);
     if (perch) set(stay <= 0 ? 'Satellite lost' : !jumps && stay === STAY && !cands.length ? 'Searching for an escape route' : `Floor Is Lava · launch within ${Math.ceil(stay)} s`,
-      stay <= 0 ? 'Lava strike · restarting' : `Jump before impact · Best ${Math.max(jumps,best)}`, '', '');
+      stay <= 0 ? 'Lava strike · restarting' : aiming ? 'Rocks ahead · Release after launch to coast' : `Jump before impact · Best ${Math.max(jumps,best)}`, '', '');
     return;
   }
   $('#pass').hidden = phase !== 'play' || orbitKey !== 'low' || (!hit && tick < settledAt); $('#pass').classList.toggle('hit', !!hit && !hit.cloud); if ($('#pass').hidden) return;
@@ -890,6 +1216,8 @@ function showPass() { // the card at the top, ten times a second
   } else if (!p) set('Space junk', scan ? 'Looking for close passes…' : 'No close pass near you in the next hours.', '', whatIf);
   else {
     const mine = p.target === plat, left = p.ms - ms, name = sats[p.junk].name, who = mine ? 'you' : sats[p.target].name, km = p.km < 10 ? nf(p.km, 1) : nf(p.km);
+    if (mine && left <= 0 && !document.hidden && !document.querySelector('dialog[open]') && passport.encounter().fresh)
+      toast('Passport stamp · Close pass', 2800);
     if (mine && left < 12000) set(left > 0 ? `Close pass: ${nf(Math.hypot(p.km, p.v * left / 1000), 1)} km` : `It missed you by ${km} km`, `${name}, at ${nf(p.v, 1)} km/s. Slowed down, so that you can see it.`, '', '');
     else set(`Close pass in ${inTime(left)}`, `${name} passes ${who} at about ${km} km, at ${nf(p.v, 1)} km/s.`, skipTo ? '' : mine ? 'Skip to it' : `Jump there · ${Math.ceil(100 * (cands.find(c => c.i === p.target)?.dv || 0) / TANK)}% fuel`, skipTo ? '' : whatIf);
   }
@@ -910,9 +1238,13 @@ let guest = null;
 function playFlight() { // sets flight.ahead, now3 and body3 to this moment of the simulated hop; true once it is over
   const S = flight.sim, late = S.out || S.C ? Math.max(0, realNow() / 1000 - flight.t0 - LEAD - flight.w - .25) : 0; if (late) { flight.t0 += late; flight.t1 += late; skew -= late * 1000; } // nobody flies while you are away: it waits for you
   const w = realNow() / 1000 - flight.t0 - LEAD;
-  if (S.out && !flight.out) { flight.out = true; letGo(); toast('Out of fuel. Nothing out here stops you now.', 4000); }
+  if (S.out && !flight.out) {
+    flight.out = true; letGo();
+    const next = practice ? 'Call for rescue to retry the tutorial.' : 'Call for rescue to start over, or keep drifting.';
+    toast(`Out of fuel · Thrusters offline\n${fuelFeedback(flight).fact}\n${next}`, 5500);
+  }
   if (S.C) { steer(S.body.pilot); if (w < 0) track(S.C, S.goal, Math.min(.05, Math.max(0, w - (flight.w ?? w))), S.body.pilot, 1000 * Math.hypot(...S.now.b.p.map((x, k) => x - S.now.me.p[k])), .3, noise); } else S.body.pilot.sun = sunV.toArray();
-  S.burn = pressing(); seek();
+  S.burn = pressing(); if (!practice) seek();
   const B = S.body.to(Math.max(0, w)); // works the flight out up to now
   while (flight.i < S.n - 2 && S.wall[flight.i + 1] < w) flight.i++;
   const i = flight.i, gap = S.wall[i + 1] - S.wall[i], f = Math.max(0, Math.min(1, (w - S.wall[i]) / gap)), mix = (x, y) => x + (y - x) * f;
@@ -925,6 +1257,7 @@ function playFlight() { // sets flight.ahead, now3 and body3 to this moment of t
   flight.w = w; flight.rate = w > S.wall.at(-1) ? 1 : (S.t[i + 1] - S.t[i]) / gap * (flight.slow || 1); flight.ahead = w > 0 ? mix(S.t[i], S.t[i + 1]) - Math.min(w, S.wall.at(-1)) : 0;
   if (lava()) {
     const elapsed = w + flight.ahead;
+    advanceCrossing(flight,Math.max(0,elapsed),oX.fromArray(now3.a));
     if (w >= 2.27 && flight.splitAt == null) flight.splitAt = elapsed;
     flight.breakAge = flight.splitAt == null ? (w - 2.27) * 3 : elapsed - flight.splitAt;
   }
@@ -942,35 +1275,52 @@ $('#handBtn').onclick = () => {
   try { localStorage.setItem('jumper.control', byHand ? 'Manual' : 'Autopilot'); } catch {}
   toast(byHand ? 'You fly' : 'Autopilot flies');
 };
-let burnKey=false;
+let burnKey=false, burnPointer=null;
+const burnButton=$('#burn');
+burnButton.onpointerdown=e=>{
+  if(e.button!==0 || burnPointer!==null) return;
+  burnPointer=e.pointerId;
+  burnButton.setPointerCapture(e.pointerId);
+};
+burnButton.onpointerup=burnButton.onpointercancel=burnButton.onlostpointercapture=e=>{
+  if(e.pointerId===burnPointer) burnPointer=null;
+};
 const matchButton=$('#match');
 matchButton.onclick=()=>{
   if (!matchButton.hidden && flight?.near && !flight.sim.out && !flight.near.held) flight.sim.match=!flight.sim.match;
 };
 addEventListener('keydown',e=>{
-  if (phase!=='play'||e.target.closest('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey) return;
+  if (phase!=='play'||e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.code==='Space' && (flight?.sim.C && !flight.near || loose())){
     e.preventDefault(); burnKey=true;
   }
   if(e.repeat)return;
   if(e.code==='KeyM')$('#sound').click();
-  if(e.code==='KeyF' && !matchButton.hidden)matchButton.click();
-  if(e.code==='KeyH' && !$('#hook').hidden)$('#hook').click();
+  if(!practice && e.code==='KeyF' && !matchButton.hidden)matchButton.click();
+  if(!practice && e.code==='KeyH' && !$('#hook').hidden)$('#hook').click();
 });
 addEventListener('keyup',e=>{if(e.code==='Space')burnKey=false;});
 showHand();
-let tutorial = true; try { tutorial = localStorage.getItem('jumper.tutorial') !== '0'; } catch (e) {}
+// An explicit choice wins over the first-flight default, including on reload.
+let hintChoice = null, showHints = true;
+try { hintChoice = localStorage.getItem('jumper.tutorial'); } catch {}
+function refreshGuidance(returning) {
+  const button = $('#tryJump'), links = $('#menuLinks');
+  if (returning && button.parentNode !== links) links.prepend(button);
+  showHints = hintChoice === null ? !returning : hintChoice === '1';
+  $('#showTips').checked = showHints;
+}
 const guideDialog = $('#guideDialog');
-$('#showTips').checked = tutorial;
 $('#showTips').onchange = e => {
-  tutorial = e.target.checked;
-  try { localStorage.setItem('jumper.tutorial', tutorial ? '1' : '0'); } catch {}
+  showHints = e.target.checked;
+  hintChoice = showHints ? '1' : '0';
+  try { localStorage.setItem('jumper.tutorial', hintChoice); } catch {}
 };
 $('#tutBtn').onclick = () => {
-  guideDialog.prepend($('#guide'));
+  $('#guide').append($('#hintSetting'));
   guideDialog.showModal(); playClip();
 };
-guideDialog.onclose = () => { clip.pause(); $('#picks').after($('#guide')); };
+guideDialog.onclose = () => { clip.pause(); $('#picks').after($('#hintSetting')); };
 // A jump recorded from the game itself, cut and sped up. Its captions are the list under it: data-at is when each starts, s.
 const clip = $('#guide video'), steps = [...document.querySelectorAll('#guide li')];
 clip.muted = true;
@@ -989,9 +1339,9 @@ async function playClip() {
 
 let dotAt = [0, 0], ringAt = [0, 0]; // px: where your aim is on the screen, and which way the circle is
 function nextHint() { // what to do now, in a few words; the hand's gesture; the button it is about
-  if (!tutorial || phase !== 'play' || hit || skipTo) return [];
+  if ((!showHints && !practice) || phase !== 'play' || hit || skipTo || lesson.open) return [];
   if (!flight && !aiming) {
-    if (jumps) return byHand && jumps < 3 && perch?.hook() && !lava() ? ['Hold the sky to fly free', 'hold'] : [];
+    if (jumps) return !stops && byHand && jumps < 3 && perch?.hook() && !lava() ? ['Hold the sky to fly free', 'hold'] : [];
     if (risk.i >= 0 && performance.now() - risk.at < 8000) return ['Too far for your fuel'];
     return cands.length ? ['Pick a satellite', 'tap', '#jump'] : ['Nothing in reach yet'];
   }
@@ -999,17 +1349,35 @@ function nextHint() { // what to do now, in a few words; the hand's gesture; the
   if (flight?.near?.held) return [];
   if (S?.out) return ['Out of fuel', 'tap', '#rescue'];
   if (S?.match) return ['Carry on', 'tap', '#match'];
-  if (!byHand) return [];
+  if (!byHand && !practice) return [];
   if (mode === 'map') return ['Back to flying', 'tap', '#viewBtn'];
   const C = circle();
   if (!C) return [];
-  if (!C.inside) return flight?.wild ? ['Point at a satellite'] : ['Drag onto the ring', 'drag'];
+  if (!C.inside) return flight?.wild ? ['Point at a satellite'] : [practice ? 'Drag the dot into the ring' : 'Drag onto the ring', 'drag'];
   if (aiming) return ['Stay on it'];
+  if (flight.crossing?.left>0) return [];
   const p = S.phase[flight.i];
-  return flight.near || S.burn || p === 2 || p === 3 || p > 4 ? [] : [p === 4 ? 'Hold to brake' : 'Hold to fly', 'hold'];
+  if (practice && !flight.near && p < 5) {
+    if (p === 2 || p === 3) return ['Coasting · Get ready to brake'];
+    if (pressing()) return [p === 4 ? 'Keep holding to brake' : 'Keep holding to thrust'];
+    return [p === 4 ? 'Hold to brake' : 'Hold to thrust', 'hold', '#burn'];
+  }
+  return flight.near || pressing() || p === 2 || p === 3 || p > 4 ? [] :
+    [matchMedia('(pointer:coarse)').matches ? 'Press and hold the button' : 'Hold Space or the button below', 'hold','#burn'];
 }
 let highlighted;
 function showTip() {
+  const S=flight?.sim, p=S?.phase[flight.i], blocked=flight?.crossing?.left>0 && S.C;
+  burnButton.hidden=!(S?.C && mode==='ride' && !S.out && !flight.near && p<5);
+  if (!burnButton.hidden) {
+    const active=pressing();
+    burnButton.classList.toggle('danger',!!blocked);
+    burnButton.classList.toggle('active',active);
+    burnButton.setAttribute('aria-pressed',String(active));
+    burnButton.firstChild.textContent=blocked ? (active?'Release now':'Wait to thrust') :
+      p===4 ? (active?'Braking':'Hold to brake') :
+      active ? (S.wait || p===0?'Thrust held':p===2 || p===3?'Coasting':'Thrusting') : 'Hold to thrust';
+  } else burnPointer=null;
   const [text, gesture, button] = nextHint(), tip = $('#tip'), hand = $('#coach');
   document.body.classList.toggle('firstJump', !!text && !jumps && !aiming && !flight);
   if (highlighted !== button) {
@@ -1030,7 +1398,7 @@ const held = new Set(), drag = {x: 0, y: 0}, KEYS = {ArrowLeft: 'left', KeyA: 'l
 const circle = () => mode !== 'ride' ? null : aiming ? aiming.C : flight?.sim.C && !flight.sim.out && !(flight.near && (flight.near.held || drift.gap < 2.5)) ? flight.sim.C : null; // the one to aim by now
 const aimed = () => !!aiming || !!flight?.sim.C && !flight.sim.out && mode === 'ride';
 const noise = () => Math.random() - .5;
-const pressing = () => burnKey || ptrs.size === 1; // Space, or anywhere on the view
+const pressing = () => burnKey || burnPointer!==null || ptrs.size === 1;
 function steer(p) { // hands your aim to p: keys, and what you dragged since
   p.down = pressing(); p.x = held.has('right') - held.has('left'); p.y = held.has('up') - held.has('down'); p.dx = (p.dx || 0) + drag.x; p.dy = (p.dy || 0) + drag.y; drag.x = drag.y = 0; p.sun = sunV.toArray();
   // Map screen-space drag back through the same rotation used to draw the sight.
@@ -1047,18 +1415,45 @@ function runAim(dt, tr) { // before the jump: hold the circle for a moment and y
   posAt(i, tr, tmp); const r = tmp.map((x, k) => (x - PP.getComponent(k)) * R), l = Math.hypot(...r), goal = r.map(x => x / l), gap = 1000 * l;
   if (!aiming.C && !aiming.set) { aiming.set = true; return; } // the ride view comes first
   steer(you); if (!aiming.C) { const e = AIM_UP - pitchNow, ahead = new THREE.Vector3(-Math.sin(rideYaw) * Math.cos(e), Math.sin(e), -Math.cos(rideYaw) * Math.cos(e)).applyQuaternion(fQ), g = new THREE.Vector3(...goal), side = g.clone().cross(ahead); aiming.C = aimFrom(goal, (g.angleTo(ahead) > .45 ? ahead : g.applyAxisAngle(side.lengthSq() > 1e-4 ? side.normalize() : new THREE.Vector3(...you.right), .45)).toArray(), gap); } // you aim where you were looking; the circle is where it is, behind you if need be
+  if (practice && (you.dx || you.dy || you.x || you.y)) aiming.C.grip = .42;
   track(aiming.C, goal, dt, you, gap, 0, noise); aiming.fill = Math.max(0, aiming.fill + dt * (aiming.C.inside ? 1.1 : -1.6)); aiming.r = r;
-  if (aiming.fill >= 1) { const {C} = aiming; aiming = null; jumpTo(i, C.hold); if (flight) playFlight(); }
+  if (aiming.fill >= 1) {
+    const {C} = aiming; aiming = null; jumpTo(i, C.hold);
+    if (flight) playFlight();
+    else if (practice) retryPractice({title: 'Launch window closed', fact: 'The satellites moved out of reach.', tip: 'Try again with a fresh pair.'});
+  }
 }
-function letGo() { burnKey=false; held.clear(); drag.x = drag.y = 0; }
+function letGo() { burnKey=false; burnPointer=null; held.clear(); drag.x = drag.y = 0; }
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') aiming = null;
-  const k = KEYS[e.code]; if (!k || !aimed() && !loose() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+  if (e.key === 'Escape' && !practice) aiming = null;
+  const k = KEYS[e.code]; if (!k || !aimed() && !loose() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,dialog')) return;
   e.preventDefault(); held.add(k);
 });
 addEventListener('keyup', e => { const k = KEYS[e.code]; if (k && held.delete(k)) e.preventDefault(); });
 addEventListener('blur', letGo);
-document.addEventListener('visibilitychange', letGo);
+// The live sky can take a launch target out of reach during an interruption.
+let pausedTargets = null;
+document.addEventListener('visibilitychange', () => {
+  letGo();
+  if (!practice || !document.hidden) return;
+  down = null; ptrs.clear();
+  if (lava() && !modeDialog.open && perch && stay > 0 && cands.length)
+    pausedTargets = aiming ? [aiming.i] : cands.map(c => c.i);
+});
+function resumeLaunch() {
+  const previous = pausedTargets;
+  pausedTargets = null;
+  updateReach(tRel(simNow()));
+  if (cands.some(c => previous.includes(c.i))) return;
+  aiming = null;
+  if (cands.length) {
+    stay = STAY;
+    toast('The route changed while you were away. You have ' + STAY + ' seconds to choose again.', 3500);
+  } else {
+    newRun('lava', perch, false);
+    askLava('Launch interrupted', 'No escape route is left after your break. Restart with a full tank or keep exploring without a timer.', 'Restart Lava');
+  }
+}
 const drift = {v: 0, gap: 0, away: false}, aimT = new THREE.Vector3(), aimV = new THREE.Vector3(), aimBody = new THREE.Vector3(0, 1.05, 0); // beside a satellite: {v: m/s, gap: m to the rail}
 const sightRotation = new THREE.Quaternion(), sightTarget = new THREE.Vector3(), sightDirection = new THREE.Vector3();
 function flightBearing(C, chase) {
@@ -1074,6 +1469,62 @@ function flightBearing(C, chase) {
   }
   return C ? sightDirection.fromArray(C.hold).applyQuaternion(fQi).applyQuaternion(sightRotation) : chase ? sightTarget : null;
 }
+function showCrossing() {
+  const c=flight?.crossing;
+  if(!c) return;
+  const warn=$('#crossing'), manual=!!flight.sim.C, danger=manual && c.left>0;
+  const ahead=c.rocks.filter(r=>c.until-c.left<r.clears);
+  const msg=danger ? (pressing()?'Release to coast':'Coast until the rocks pass') :
+    !manual?'Autopilot · Clear of rocks':mode!=='ride'?'Path clear · Return to ride view':
+      pressing()?'Path clear':'Path clear · Hold to thrust';
+  warn.hidden=false;
+  c.marker.hidden=c.range.hidden=!danger;
+  if(danger && ahead.length) {
+    c.marker.style.left=100*ahead[0].fraction+'%';
+    const metres=Math.round(Math.min(...ahead.map(r=>r.at.length())));
+    c.range.textContent=ahead.length===1 ? 'Rock crossing · '+metres+' m' : ahead.length+' rocks · Nearest '+metres+' m';
+  }
+  if(c.message.textContent!==msg) c.message.textContent=msg;
+  warn.classList.toggle('safe',!danger);
+  const cam=renderEVA.cam, visible=mode==='ride' && !jumpV.rear;
+  const group=$('#rocks');
+  if (!group.childElementCount) for(const rock of c.rocks) {
+    const node=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+    rock.outline=node('circle'); rock.outline.setAttribute('class','rock');
+    rock.label=node('text');
+    group.append(rock.outline,rock.label);
+  }
+  let nearest=Infinity, label=null;
+  for(const rock of c.rocks) {
+    rock.outline.style.display=rock.label.style.display='none';
+    if(!visible || !ahead.includes(rock))continue;
+    const p=rock.local.clone().applyMatrix4(cam.matrixWorldInverse);
+    if(p.z>=0)continue;
+    const r=Math.max(13,rock.radius*VH*cam.projectionMatrix.elements[5]/(-2*p.z)+5);
+    p.applyMatrix4(cam.projectionMatrix);
+    const x=(p.x+1)*VW/2,y=(1-p.y)*VH/2;
+    if(x<0||x>VW||y<0||y>VH)continue;
+    rock.outline.style.display='';
+    rock.outline.setAttribute('cx',x); rock.outline.setAttribute('cy',y); rock.outline.setAttribute('r',r);
+    const d=rock.at.length();
+    if(d<nearest && y-r>105 && r<VH*.35) {
+      nearest=d; label=rock.label;
+      label.setAttribute('x',Math.max(6,Math.min(VW-100,x-34))); label.setAttribute('y',y-r-8);
+      label.textContent='ROCK '+Math.round(d)+' m';
+    }
+  }
+  if(label)label.style.display='';
+  if(!visible)return;
+  const points=[];
+  for(const pt of c.route) {
+    const q=pt.clone().add(aimT.fromArray(now3.a)).applyQuaternion(fQi).add(jumpV.at).applyMatrix4(cam.matrixWorldInverse);
+    if(q.z>=-cam.near)continue;
+    q.applyMatrix4(cam.projectionMatrix);
+    points.push((1+q.x)*VW/2+','+(1-q.y)*VH/2);
+  }
+  $('#path polyline').setAttribute('points',points.join(' '));
+  $('#path').removeAttribute('hidden');
+}
 function showAim() {
   const A = flight?.near, C = circle(), cam = renderEVA.sight, px = p => {
     // Bring the ray inside the EVA camera's far plane without changing its bearing.
@@ -1082,6 +1533,7 @@ function showAim() {
   };
   if (A) { const d = A.goal.map((x, n) => x - A.r[n]); drift.v = Math.hypot(...A.u); drift.gap = Math.hypot(...d); drift.away = d.reduce((t, x, n) => t + x * A.u[n], 0) < 0; }
   $('#aimT').hidden = $('#aimV').hidden = !C; $('#aimA').hidden = true; $('#path').setAttribute('hidden', '');
+  showCrossing();
   const body = flight ? jumpV.at : aimBody;
   if (mode === 'ride' && !renderEVA.offsetSight && !A && aiming?.r) { // Preview the orbital path only while choosing a heading.
     if (!(performance.now() - aiming.pathAt < 250)) { aiming.pathAt = performance.now(); const a = stateOf(plat, simNow()), b = stateOf(aiming.i, simNow()); aiming.path = a && b ? pathOf(a, b, timeFor(...b.p.map((x, k) => x - a.p[k]), ...b.v.map((x, k) => x - a.v[k])), 24) : []; }
@@ -1104,7 +1556,7 @@ function aimText() { // what you are doing, and what comes of it
   if (mode === 'map') return 'Nobody is aiming · open the ride view';
   const p = flight.sim.phase[flight.i];
   if (p && !flight.sim.C.inside && circle()) return p === 5 ? 'Holding still · turn to the satellite' : flight.sim.burn ? 'Flying where you point' : p === 4 ? 'Not braking · point at the satellite' : 'Coasting · hold to thrust';
-  if (!flight.sim.burn && (p===1||p===4)) return p===4?'Hold to brake':'Hold to fly';
+  if (!flight.sim.burn && (p===1||p===4)) return p===4?'Hold to brake':'Hold to thrust';
   return ['Pushing off', 'Locked on · speeding up', 'Locked on · coasting', 'Locked on · ready to brake', 'Locked on · braking with the front jets', 'Locked on · pulling alongside'][p];
 }
 function speedText(v) {
@@ -1159,61 +1611,267 @@ function driftText() {
   if (!flight.sim.C) return 'Autopilot · drifting in';
   return drift.gap < 2.5 ? 'Reach for the rail' : !flight.sim.C.inside ? 'Holding still · turn to the satellite' : 'Locked on · drifting in';
 }
+// Discoveries come from completed landings only, including practice. The
+// ground point belongs to the satellite, never to the player's home.
+const passport = createPassport();
+function refreshPassport() {
+  const n = passport.count;
+  refreshGuidance(n > 0 || best > 0);
+  $('#passportCount').textContent = n ? n + (n === 1 ? ' object' : ' objects') : 'Your discoveries';
+  $('#ridePassport b').textContent = n;
+}
+function logLanding(dailyComplete) {
+  const now = simNow(), sat = sats[plat], at = stateOf(plat, now);
+  const [x, y, z] = at ? at.p : PP.toArray().map(n => n * R);
+  const sub = SAT.eciToGeodetic({x, y:-z, z:y}, SAT.gstime(jdOf(now)));
+  const p = new THREE.Vector3(x, y, z).divideScalar(R);
+  const entry = passport.record({
+    id:sat.id, name:sat.name, group:CAT_KEYS[sat.cat], altitude:sub.height, daily:dailyComplete,
+    country:countryAt(sub.latitude / DEG, sub.longitude / DEG),
+    night:sky.sunlight(p, sunV, oC).g < .02
+  });
+  refreshPassport();
+  return [entry.stamp ? 'Stamp · ' + entry.stamp : entry.fresh ? 'New in passport' : '', entry.country].filter(Boolean).join(' · ');
+}
+$('#openPassport').onclick = $('#ridePassport').onclick = () => { letGo(); passport.open(); refreshPassport(); };
+refreshPassport();
+
+// Daily goals count completed jumps in the live sky, even when Three Stops
+// is dismissed. Measure the gap to the actual destination at launch, so
+// changing targets in flight cannot earn credit for the abandoned route.
+const dailyGoal = createDailyChallenge();
+function creditWandering(leg, burn) {
+  if (practice || lava()) return false;
+  const a = stateOf(leg.from, leg.start), b = stateOf(leg.to, leg.start);
+  const km = a && b ? Math.hypot(...a.p.map((v, k) => v - b.p[k])) : 0;
+  return dailyGoal.land({id:sats[leg.to].id, km, fuelPct:Number((100 * burn / TANK).toFixed(1))});
+}
+
+// Three Stops is optional in low orbit. Its visited list never blocks free travel.
+let stops = null, forecast = null, options = [], refreshAt = 0;
+const report = $('#report'), routeButtons = [$('#cheapRoute'), $('#wideRoute')];
+const pct = burn => (burn * 100 / TANK).toFixed(1) + '%';
+function resetStops(active) {
+  stops = active ? new ThreeStops(plat) : null;
+  forecast = null; options = []; refreshAt = 0;
+  $('#stops').hidden = $('#routes').hidden = true;
+}
+$('#stopToggle').onclick = () => resetStops(!stops);
+report.onclose = () => {
+  resetStops(report.returnValue === 'again');
+  settledAt = tick + 3000;
+};
+function showReport(discovery) {
+  $('#totalBurn').textContent = pct(stops.spent) + ' of a tank used · ' + stops.legs.length + ' jumps';
+  $('#reportDiscovery').hidden = !discovery;
+  $('#reportDiscovery').textContent = discovery;
+  $('#legs').replaceChildren(...stops.legs.map(({i, burn, accuracy, fresh}) => {
+    const row = document.createElement('li'), name = document.createElement('span'), cost = document.createElement('b');
+    name.textContent = sats[i].name + (fresh ? '' : ' · revisit') + ' · ' + accuracy;
+    cost.textContent = pct(burn);
+    row.append(name, cost);
+    return row;
+  }));
+  report.returnValue = '';
+  report.showModal();
+}
+function compareRoutes(tr) {
+  // Snapshot the departure before the scan yields. Extrapolate the same
+  // orbital arcs and use the same fuel model as the green target rings.
+  const p = PP.clone(), v = PV.clone();
+  function arrival(i) {
+    posAt(i, tr, tmp); velAt(i, tmp, tmpV);
+    const t = tr + LEAD + timeFor((tmp[0]-p.x)*R, (tmp[1]-p.y)*R, (tmp[2]-p.z)*R,
+      (tmpV[0]-v.x)*R, (tmpV[1]-v.y)*R, (tmpV[2]-v.z)*R);
+    posAt(i, t, tmp); velAt(i, tmp, tmpV);
+    return {t, p: new THREE.Vector3(...tmp), v: new THREE.Vector3(...tmpV)};
+  }
+  const exitCost = (i, at) => BASE[i] ? Infinity : reachOf(i, at.t, false, at.p, at.v)?.dv ?? Infinity;
+  return stops.compare(cands, fuel, arrival, exitCost, N);
+}
+function scanRoutes(tr) {
+  if (!stops || stops.complete) return;
+  if (flight || aiming || hit || skipTo || !perch?.hook() || (!jumps && showHints)) {
+    forecast = null; options.length = 0; refreshAt = 0; return;
+  }
+  if (!forecast && tick >= refreshAt) forecast = compareRoutes(tr);
+  if (!forecast) return;
+  const until = performance.now() + 1.5;
+  do {
+    const step = forecast.next();
+    if (step.done) {
+      options = step.value; forecast = null; refreshAt = tick + 1800; return;
+    }
+  } while (performance.now() < until);
+}
+routeButtons.forEach(button => {
+  button.onclick = () => {
+    const i = Number(button.dataset.target);
+    if (stops && !stops.visited.has(i) && cands.some(c => c.i === i)) jumpTo(i);
+    else toast('Route changed. Choose another satellite.');
+  };
+});
+function showStops() {
+  const panel = $('#stops');
+  panel.hidden = !!practice || lava() || !!flight || !!aiming || !!hit || !!skipTo || !perch?.hook() || !!stops?.complete;
+  if (panel.hidden) return;
+  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const {goal, progress, target, unit, complete} = dailyGoal.current();
+  set($('#dailyGoal'), goal);
+  set($('#dailyProgress'), complete ? '✓ Complete' : unit ? progress.toLocaleString() + ' ' + unit : progress + '/' + target);
+  $('#dailyObjective').classList.toggle('complete', complete);
+  $('#threeStops').hidden = orbitKey !== 'low';
+  if (orbitKey !== 'low') return;
+  set($('#stopTitle'), stops ? 'Three Stops · ' + stops.count + '/3' : 'Three Stops');
+  set($('#stopFuel'), stops ? pct(stops.spent) + ' used' : '');
+  set($('#stopToggle'), stops ? 'Dismiss' : 'Start challenge');
+  const live = options.map(o => cands.find(c => c.i === o.i && !c.far));
+  const visible = stops && live.length && live.every(Boolean) && live[0].i === cands.find(c => !stops.visited.has(c.i))?.i;
+  $('#routes').hidden = !visible;
+  if (visible) routeButtons.forEach((button, k) => {
+    const c = live[k];
+    button.hidden = !c;
+    if (!c || button.matches(':active')) return;
+    const exits = options[k].exits;
+    const heading = (k ? '◆ More exits' : stops.count === 2 ? '● Finish' : '● Lowest cost') + (!passport.has(sats[c.i].id) ? ' · New' : '');
+    const detail = Math.ceil(c.dv * 100 / TANK) + '% fuel' + (exits == null ? '' : ' · ~' + exits + (exits === 1 ? ' exit' : ' exits'));
+    if (button.dataset.target !== String(c.i) || button.title !== detail || button.firstChild?.textContent !== heading) {
+      button.dataset.target = c.i; button.title = detail;
+      const b = document.createElement('b'), name = document.createElement('span');
+      b.textContent = heading; name.textContent = sats[c.i].name;
+      button.replaceChildren(b, name, detail);
+    }
+  });
+  set($('#routeHint'), !stops ? '' : visible && options[0].exits != null ?
+    'Exits are new targets within estimated fuel on arrival.' :
+    stops.count === 2 ? 'One new destination left. Revisits still cost fuel.' :
+    'Reach three new satellites using as little fuel as possible.');
+}
 let settledAt=0;
-function endTrip() { $('#limb').textContent=''; $('#drift').textContent=''; $('#vectors').hidden=matchButton.hidden=true; flight = null; aiming = null; looked = null; letGo(); $('#trip').hidden = true; document.body.classList.remove('flying'); }
+function endTrip() { clearCrossing(flight); $('#limb').textContent=''; $('#drift').textContent=''; $('#vectors').hidden=matchButton.hidden=true; flight = null; aiming = null; looked = null; letGo(); $('#trip').hidden = true; document.body.classList.remove('flying'); }
 function land() {
   settledAt=tick+3000;
+  const burn = Math.max(0, flight.fuel - fuel);
   if(!hit && !lava()) $('#pass').hidden=true;
   const S = flight.sim, took = S.t.at(-1), kept = S.C && Math.round(100 * S.C.kept / S.C.asked); skew += (took - flight.sim.wall.at(-1)) * 1000;
+  const dailyComplete = creditWandering(flight, burn);
   const P = S.aboard(); plat = flight.to; const escaped = hit?.cloud && flight.from === hit.sat; endTrip(); board(P); jumps++; presence.publish(); trail.visible = false;
   if (lava() && jumps > best) { try { localStorage.setItem('jumper.moltenBest', jumps); } catch {} }
   $('#jumps').textContent = jumps; $('#jumpsWord').textContent = jumps === 1 ? 'jump' : 'jumps';
   const n = sats[plat].name;
-  toast(sats[plat].cat === CAT_KEYS.indexOf('junk') ? `Caught a piece of space junk: ${n}` : S.C ? `Hooked on to ${n} · in the circle ${kept}% of the way` : `Hooked on to ${n} after ${fmtT(took + S.over - S.wall.at(-1))} in free space`, 2400);
+  const accuracy = !S.C ? 'Autopilot' : !S.C.asked ? 'Manual' :
+    (kept >= 95 ? 'Precision · ' : kept >= 80 ? 'Steady · ' : '') + kept + '% on target';
+  const entry = logLanding(dailyComplete);
+  const discovery = [dailyComplete && 'Daily goal complete', entry].filter(Boolean).join(' · ');
+  const extra = discovery ? '\n' + discovery : '';
+  const fresh = stops?.dock(plat, burn, accuracy);
+  const progress = stops ? (fresh ? stops.count + '/3' : 'Revisit · no credit') : 'Docked';
+  if (practice) showLesson({title:'Docked at\n' + n, fact:accuracy + '\n' + pct(burn) + ' fuel used' + extra}, true);
+  else if (stops?.complete) showReport(discovery);
+  else toast(`${progress} · ${isJunk(sats[plat]) ? 'Junk · ' : ''}${n}\n${accuracy} · ${pct(burn)} fuel used${extra}`, 3000);
   if (escaped) toast(`You got away: ${nf(hit.far)} m off when it was hit. Chance that a piece found you: ${hit.risk < .001 ? 'under 0.1' : nf(100 * hit.risk, 1)}%.`, 5200);
   updateReach(tRel(simNow()));
 }
+// Capture what happened before the next run replaces the flight and tank.
+let expired = null;
+function timeoutFeedback(aim, cost, tank, manual) {
+  const title = 'Time ran out';
+  if (!Number.isFinite(cost)) return {title, reason: 'no-route',
+    fact: 'No unused satellite was in range when time ran out.',
+    tip: 'Try again for a new launch window, or keep wandering without a timer.'};
+  if (cost > tank) return {title, reason: 'fuel-gap',
+    fact: `The cheapest jump needed ${pct(cost)} of a tank. You were ${cost - tank < TANK / 1000 ? 'less than 0.1%' : pct(cost - tank)} short.`,
+    tip: 'Save fuel on earlier jumps so you have more choices at the next stop.'};
+  if (aim) return {title, reason: 'aiming',
+    fact: `The launch ring was ${Math.floor(100 * aim.fill)}% full when the timer hit zero.`,
+    tip: 'Pick a target earlier and keep the dot inside the ring until you launch.'};
+  return {title, reason: 'timeout',
+    fact: `You were still aboard after ${STAY} seconds. The cheapest jump needed about ${pct(cost)} of a tank.`,
+    tip: manual ? 'Select Easiest jump early, then drag the dot into the ring.' : 'Tap Easiest jump before the countdown ends.'};
+}
+function rockFeedback(f) {
+  const {until, left} = f.crossing, elapsed = until - left;
+  // Each push sample records the engine acceleration over the preceding step.
+  // Holding the control alone does not mean the engine fired.
+  const {t, push} = f.sim;
+  const first = push.findIndex((v, k) => k && t[k - 1] < Math.min(elapsed, until) && Math.hypot(...v) > 0);
+  const time = seconds => seconds.toFixed(1) + ' s';
+  return {title: 'Rock impact', reason: 'rock',
+    fact: first > 0 ? `Your engine fired ${time(until - t[first - 1])} before the crossing cleared in flight time.` :
+      `In flight time, impact came at ${time(elapsed)}. The crossing warning covered the first ${time(until)}.`,
+    tip: first > 0 ? 'Release thrust at launch. Wait for “Path clear” before holding again.' :
+      'Try Autopilot for a clear crossing, or coast until you see “Path clear”.'};
+}
+function fuelFeedback(f, fell) {
+  const title = fell ? 'Fell into the atmosphere' : 'Out of fuel';
+  if (!f) return {title, reason: 'jets', fact: 'Your maneuvering jets used the last of your fuel.',
+    tip: 'Hook on to refuel before you fly free again.'};
+  // A dry tank consumed the entire launch supply. The live gauge can still
+  // be interpolating the final burn when the simulation reports depletion.
+  const fact = `${f.wild ? 'Original route' : 'Launch'} estimate ${pct(f.sim.need)} · Fuel used ${pct(f.fuel)} of a tank.`;
+  const tip = f.cheaper != null ? `Try Easiest jump. It offered a ${pct(f.cheaper)} route at launch.` :
+    f.sim.short ? 'Choose a target within your fuel budget when the warning appears.' :
+    f.sim.C ? 'Stay inside the target ring to save fuel for braking.' : 'Choose a lower-cost jump to leave fuel for docking.';
+  return {title, reason: fell ? 'reentry' : 'empty', fact, tip};
+}
 // Adrift there is no end to it, unless you call for help or your orbit dips into the air. Either way you start over on the satellite nearest to you.
 function rescue(fell) {
+  const feedback = fuelFeedback(flight, fell);
   skew += (flight?.ahead || 0) * 1000; endTrip(); if (fell) flash(.8);
-  startOver(fell ? 'You fell into the atmosphere: a spacesuit has no heat shield.' : lava() ? 'Out of fuel.' : 'Rescued.');
+  if (retryPractice(feedback)) return;
+  startOver(feedback);
 }
-function startOver(why) {
+function startOver(feedback) {
   const orbit = ORBITS[orbitKey], ms = simNow(), tr = tRel(ms), score = jumps, record = score > best, lost = lava(); aiming = null; trail.visible = false;
   if (lost && record) best = score;
-  plat = nearestSat(orbit, linkedGroup(orbit, tr), ms, PP.toArray())[0]; newRun(lost ? 'low' : orbitKey);
-  presence.publish(); updateReach(tr);
-  if (lost) askLava(why, `You escaped ${score} satellite${score === 1 ? '' : 's'}${record ? ', your best so far' : `. Your best is ${best}`}.\n\nYou are now in Wandering mode: no lava, no clock, a full tank.`, 'Try again');
-  else toast(`${why} You start over on ${sats[plat].name}, the nearest satellite, with a full tank.`, 5200);
+  plat = nearestSat(orbit, linkedGroup(orbit, tr), ms, PP.toArray())[0]; newRun(orbitKey, null, !!stops);
+  updateReach(tr);
+  if (lost) {
+    const result = `${score} jump${score === 1 ? '' : 's'} · ${record ? 'New personal best' : 'Personal best ' + best}`;
+    askLava(feedback.title, feedback.fact, 'Try again', result, feedback.tip, feedback.reason);
+  } else toast(`${feedback.title} · Rescued at ${sats[plat].name} with a full tank.\n${feedback.fact}\n${feedback.tip}`, 6800);
 }
 // ---------- modes ----------
-// A run lost to the lava goes on as Wandering. In low orbit you can change over whenever you are at a satellite, with the
-// tag at the left edge. It is there once you know of the lava: you have played it, or were asked after ASK_AT jumps.
+// Stay in Lava through the loss dialog. Only change modes once the player
+// chooses Wandering or dismisses the dialog.
 const ASK_AT = 3;
 let knowsLava = false;
-function newRun(key, P) { // from satellite plat, with a full tank; P: floating as you are
+function newRun(key, P, challenge = true) { // from satellite plat, with a full tank; P: floating as you are
+  pausedTargets = null;
+  resetStops(key === 'low' && challenge);
   orbitKey = key; if (lava()) knowsLava = true;
+  const inLava = phase === 'play' && lava() && !practice;
+  radio.setDisabled(inLava);
+  lavaMusic.setActive(inLava);
   used.clear(); passes = []; scan = null; scanFrom = -1; skipTo = 0;
   fuel = TANK; jumps = 0; tStart = performance.now(); $('#jumps').textContent = '0'; $('#jumpsWord').textContent = 'jumps';
-  document.body.classList.toggle('lava', lava()); board(P);
+  document.body.classList.toggle('lava', lava()); board(P); presence.publish();
 }
-const canSwitch = () => phase === 'play' && orbitKey !== 'geo' && !flight && !aiming && !hit && !!perch && !(lava() && stay <= 0);
-function switchMode(key) {
+const canSwitch = () => phase === 'play' && !practice && orbitKey !== 'geo' && !flight && !aiming && !hit && !!perch && !(lava() && stay <= 0);
+function switchMode(key, challenge = true) {
   if (!canSwitch() || key === orbitKey) return;
   if (lava()) best = Math.max(best, jumps);
-  newRun(key, perch); updateReach(tRel(simNow()));
+  newRun(key, perch, challenge); updateReach(tRel(simNow()));
   toast(lava() ? LAVA_RULES : 'Wandering: no lava, no clock.', lava() ? 5000 : 2400);
 }
 const LAVA_RULES = `Lava rising. Launch within ${STAY} seconds at each stop. Destroyed satellites are off limits.`;
 const modeDialog = $('#modeDialog');
-function askLava(title, text, go) {
+function askLava(title, text, go, score = '', tip = '', reason = '') {
   $('#modeTitle').textContent = title; $('#modeText').textContent = text; $('#modeGo').textContent = go;
+  $('#modeScore').hidden = !score; $('#modeScore').textContent = score;
+  $('#modeTip').hidden = !tip; $('#modeTip').textContent = tip;
+  modeDialog.dataset.reason = reason;
   modeDialog.returnValue = ''; if (!modeDialog.open) modeDialog.showModal();
 }
-modeDialog.onclose = () => { if (modeDialog.returnValue) switchMode(modeDialog.returnValue); };
+modeDialog.onclose = () => {
+  if (modeDialog.returnValue === 'lava') {
+    if (lava()) toast(LAVA_RULES, 5000); // retry on the fresh satellite
+    else switchMode('lava'); // accept the Wandering invitation
+  } else if (lava()) switchMode('low', false);
+};
 $('#modeTag').onclick = () => switchMode(lava() ? 'low' : 'lava');
 function showMode() { // ten times a second
-  if (!knowsLava && canSwitch() && jumps >= ASK_AT && tick > settledAt && perch.hook() && !skipTo && !pressing() && !document.querySelector('dialog[open]')) {
+  if (!stops && !knowsLava && canSwitch() && jumps >= ASK_AT && tick > settledAt && perch.hook() && !skipTo && !pressing() && !document.querySelector('dialog[open]')) {
     knowsLava = true;
     askLava('Try Floor Is Lava?', `${STAY} seconds to leave each satellite, and no going back to one.\n\nThe tag on the left switches modes anytime.`, 'Enter the lava');
   }
@@ -1326,7 +1984,94 @@ function showDest() {
   $('#dest').textContent = t;
 }
 
-const audio = createSuitAudio($('#sound'));
+const audio = createSuitAudio($('#sound')), radio = createRadio($('#radio'), audio);
+const lavaMusic = createLavaMusic($('#lavaMusic'), $('#sound'), audio);
+const lesson = $('#lesson'), tryJump = $('#tryJump'), practiceNote = $('#practiceNote');
+function showLesson({title, fact, tip = ''}, complete = false) {
+  $('#lessonStage').textContent = complete ? 'TUTORIAL COMPLETE' : 'TUTORIAL';
+  $('#lessonTitle').textContent = title;
+  $('#lessonFact').textContent = fact;
+  $('#lessonTip').hidden = !tip;
+  $('#lessonTip').textContent = tip;
+  $('#lessonAction').value = complete ? 'play' : 'retry';
+  $('#lessonAction').textContent = complete ? 'Play' : 'Try again';
+  lesson.returnValue = '';
+  lesson.showModal();
+}
+function retryPractice(feedback) {
+  if (!practice) return false;
+  leaveGame();
+  showLesson(feedback);
+  return true;
+}
+lesson.onclose = () => {
+  if (practice) leaveGame();
+  if (lesson.returnValue === 'retry') return tryJump.click();
+  if (lesson.returnValue === 'play') return setup(true);
+  tryJump.focus({preventScroll:true});
+};
+function openSky() {
+  BASE.fill(0);
+  // A station is many objects in one spot.
+  sats.forEach((s, i) => { if (s.cat === CAT_KEYS.indexOf('stations') && i !== plat) BASE[i] = 4; });
+}
+function beginRide(tr) {
+  phase = 'play'; flight = null; hop = null; newRun(orbitKey, null, !practice);
+  player.visible = true;
+  posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
+  fwdS.copy(PV).normalize(); upS.copy(PP).normalize();
+  updateReach(tr); setMode(practice ? 'ride' : pref, true); show(null);
+  if (!practice) presence.join();
+  factN = 0; nextFact();
+}
+function startPractice() {
+  BASE.fill(0);
+  const tr = propagateStep(0), ms = simNow(), sun = SAT.sunPos(jdOf(ms)).rsun;
+  sunV.set(sun.x, sun.z, -sun.y).normalize();
+  const pair = pickPracticePair({sats, BASE, posAt, velAt, stateOf, tr, ms, sunV, R, TANK, ORBITS, CAT_KEYS});
+  if (!pair) {
+    practiceNote.textContent = 'No daylight jump available for the tutorial. Choose Play to explore.';
+    return;
+  }
+  practice = {...pair, returnOrbit:orbitKey};
+  orbitKey = 'low'; REACH = ORBITS.low.reach / R; plat = pair.from;
+  // Give the pilot just one target until they dock. No free-flight retargeting.
+  BASE.fill(4); BASE[pair.to] = 0;
+  document.body.classList.add('practice');
+  $('#toast').classList.remove('on');
+  beginRide(tr);
+  frameTarget(pair.to, tr);
+}
+function frameTarget(i, tr) {
+  const line = new THREE.Vector3().fromArray(posAt(i, tr, tmp)).sub(PP);
+  const gap = line.length() * R * 1000, goal = line.normalize();
+  upS.copy(PP).normalize();
+  rideYaw = 0;
+  // Put the ring within a short drag, even on portrait screens. Wait for
+  // input before enabling the suit's normal automatic trim.
+  const hold = goal.clone().applyAxisAngle(upS, Math.min(.19, .22 * camera.aspect));
+  // On narrow phones, put part of the initial separation on the vertical axis.
+  if (camera.aspect < .6) hold.addScaledVector(upS, -.09).normalize();
+  fwdS.copy(hold).projectOnPlane(upS).normalize();
+  pitchNow = ridePitch = AIM_UP - Math.asin(hold.dot(upS));
+  spin = 0;
+  const C = aimFrom(goal.toArray(), hold.toArray(), gap);
+  C.grip = 0;
+  aiming = {i, C, fill: 0};
+}
+tryJump.onclick = async () => {
+  audio.unlock();
+  tryJump.disabled = true;
+  tryJump.setAttribute('aria-busy', 'true');
+  practiceNote.textContent = 'Finding a short jump in daylight…';
+  await Promise.all([graphicsReady, catalogReady]);
+  await new Promise(requestAnimationFrame);
+  tryJump.removeAttribute('aria-busy');
+  if (!liveCatalog) return;
+  tryJump.disabled = false;
+  practiceNote.textContent = '';
+  if (phase === 'menu' && $('#setup').hidden && !document.querySelector('dialog[open]')) startPractice();
+};
 function start() {
   audio.unlock();
   if (!$('#callsign').checkValidity()) $('#me').open = true;
@@ -1335,19 +2080,13 @@ function start() {
   BASE.fill(0); needFull = true; propagateStep(0);
   const ms = simNow(), tr = tRel(ms);
   plat = nearestSat(orbit, linkedGroup(orbit, tr), ms)[0]; if (plat < 0) return;
-  sats.forEach((s, i) => { if (s.cat === CAT_KEYS.indexOf('stations') && i !== plat) BASE[i] = 4; }); // a station is many objects in one spot
-  clip.pause(); phase = 'play'; flight = null; hop = null; newRun(orbitKey);
-  player.visible = true;
-  posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV);
-  fwdS.copy(PV).normalize(); upS.copy(PP).normalize();
-  updateReach(tr); setMode(pref, true); show(null); presence.join(); factN = 0; nextFact();
-  if (lava()) toast(LAVA_RULES, 5000); else if (!tutorial) toast(`You're on ${sats[plat].name}, the satellite nearest you`, 3200);
+  openSky(); beginRide(tr);
+  if (lava()) toast(LAVA_RULES, 5000); else if (!showHints) toast(`You're on ${sats[plat].name}, the satellite nearest you`, 3200);
 }
 function setup(open) {
   $('#setup').hidden = !open;
-  $('#launch').hidden = open;
-  if (!open) return clip.pause();
-  playClip();
+  $('#entry').hidden = open;
+  if (!open) return;
   if (loc) showLoc('It stays on this device.');
   else {
     showLoc('Finding you…');
@@ -1360,12 +2099,24 @@ $('#launch').onclick = () => setup(true);
 $('#back').onclick = () => setup(false);
 $('#go').addEventListener('click', start);
 function leaveGame() {
+  clearTimeout(toastT);
+  $('#toast').classList.remove('on');
+  lavaMusic.setActive(false);
+  radio.setDisabled(false);
   if (lava()) best = Math.max(best, jumps);
+  if (practice) orbitKey = practice.returnOrbit;
+  practice = null;
+  document.body.classList.remove('practice');
   used.clear();
   mend(); passes = []; scan = null; scanFrom = -1; $('#pass').hidden = true; setup(false); presence.leave(); endTrip(); skew = 0; phase = 'menu'; player.visible = false; trail.visible = false; plat = -1; perch = null; document.body.classList.remove('lava'); BASE.fill(0); needFull = true; updateReach(0); renderPicks(); setMode('map', true, true); show('start');
 }
 $('#quit').addEventListener('click', () => { if (phase === 'play') leaveGame(); });
-$('#jump').onclick = () => { if (aiming) aiming = null; else if (cands.length) jumpTo(cands[0].i); };
+$('#jump').onclick = () => {
+  if (practice && aiming) {
+    aiming.C.hold = aiming.C.ring.slice(); aiming.C.grip = .42;
+  } else if (aiming) aiming = null;
+  else if (cands.length) jumpTo(cands[0].i);
+};
 $('#hook').onclick = () => {
   if (!perch || flight || aiming || hit?.lost) return;
   if (!perch.hook()) { perch.back = true; return; }
@@ -1374,14 +2125,14 @@ $('#hook').onclick = () => {
 // Helmet lights: for the night side of the orbit, about a third of every low orbit.
 function setLamp(on) { evaLight.lamp = on; $('#lamp').setAttribute('aria-pressed', on); $('#lamp').textContent = on ? 'Lights off' : 'Lights'; }
 $('#lamp').onclick = () => setLamp(!evaLight.lamp);
-addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && phase === 'play' && !e.target.closest('input,textarea')) setLamp(!evaLight.lamp); });
+addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && phase === 'play' && !e.target.closest('input,textarea,dialog')) setLamp(!evaLight.lamp); });
 
 // ---------- views ----------
 let rideYaw = 0, ridePitch = 0.25, pitchNow = 0.25, distNow = 0.045, spin = 0, dragAt = 0, rideDist = 0.045; // rideDist only sets how far the EVA camera stands back
 const fwdS = new THREE.Vector3(1, 0, 0), upS = new THREE.Vector3(0, 1, 0);
 function setMode(m, quiet, menu) {
   mode = m; camera.fov = 50; layout(); if (post) post.cut();
-  if (!menu) { pref = m; try { localStorage.setItem('jumper.mode', m); } catch (e) {} }
+  if (!menu && !practice) { pref = m; try { localStorage.setItem('jumper.mode', m); } catch (e) {} }
   $('#viewBtn').textContent = m === 'ride' ? 'Map view' : 'Ride view';
   $('#lamp').hidden = m !== 'ride'; // the lamps only light the ride view's astronaut and deck
   controls.enabled = m === 'map';
@@ -1394,7 +2145,7 @@ function setMode(m, quiet, menu) {
   if (!quiet) toast(m === 'ride' ? `Ride view: drag to ${flight?.sim.C && !flight.sim.out ? 'aim' : 'look around'}` : 'Map view: drag to spin the globe', 1400);
 }
 $('#viewBtn').addEventListener('click', () => setMode(mode === 'ride' ? 'map' : 'ride'));
-addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') { if (phase === 'play') setMode(mode === 'ride' ? 'map' : 'ride'); } });
+addEventListener('keydown', e => { if (e.key === 'v' || e.key === 'V') { if (phase === 'play' && !practice && !e.target.closest('dialog')) setMode(mode === 'ride' ? 'map' : 'ride'); } });
 
 // ---------- input ----------
 const ptrs = new Map(); let down = null, pinch0 = 0;
@@ -1435,7 +2186,7 @@ function occluded(x, y, z) {
   const t = -b - Math.sqrt(disc); return t > 0 && t < L;
 }
 function tap(cx, cy, rad) {
-  if (phase !== 'play' || !ready) return;
+  if (phase !== 'play' || !ready || practice) return;
   mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   const tr = tRel(simNow()); let bestI = -1, bd = rad * rad, bestPri = 0;
   const consider = (i, pri, slack) => {
@@ -1471,19 +2222,19 @@ function lookToward(x, y, z) { // turn the view so this point of the sky shows b
 function guide(key, name, x, y, z, dy, dx) { // a sky label that, out of view, becomes an arrow at the screen edge; click it to turn there
   let el = labs.get(key);
   if (!el) { el = document.createElement('div'); el.className = 'lab sky edge'; el.innerHTML = '<i>➜</i><span></span>'; el.title = 'Turn toward it'; el.onclick = () => lookToward(...el.at); $('#labels').append(el); labs.set(key, el); }
-  el.at = [x, y, z]; const t = occluded(x, y, z) ? name + ' · behind Earth' : name; el.dataset.w = 40 + 7 * t.length; // about its width, without a layout
+  el.at = [x, y, z]; const t = key !== 'crown' && occluded(x, y, z) ? name + ' · behind Earth' : name; el.dataset.w = key === 'crown' ? 60 + 9 * t.length : 40 + 7 * t.length; // about its width, without a layout
   if (el.lastChild.textContent !== t) el.lastChild.textContent = t;
-  if (place(el, x, y, z, dy, dx, true)) el.firstChild.style.display = 'none'; else if (flight && key !== 'to' && key !== 'junk' && key[0] !== 'n') el.style.display = 'none'; else pin(el, x, y, z); // in flight only the way there matters
+  if (place(el, x, y, z, dy, dx, true)) el.firstChild.style.display = 'none'; else if (flight && key !== 'to' && key !== 'junk' && key[0] !== 'n') el.style.display = 'none'; else pin(el, x, y, z, key === 'crown'); // in flight only the way there matters
   if (flight && key !== 'to' && t !== name) el.style.display = 'none';
 }
-function pin(el, x, y, z) { // to the screen edge, its arrow (first child) pointing toward x, y, z
+function pin(el, x, y, z, side) { // to the screen edge, its arrow (first child) pointing toward x, y, z; side: only the left or right one, clear of the panels
   const e = mvp.elements, cw = e[3] * x + e[7] * y + e[11] * z + e[15];
   let nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / cw, ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / cw;
   if (cw < 0) { nx = -nx; ny = -ny; }
   const ang = Math.atan2(-ny, nx), k = 0.86 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
-  const sx = (0.5 + Math.cos(ang) * k * 0.5) * VW, sy = (0.5 + Math.sin(ang) * k * 0.5) * VH;
+  const sx = side ? (nx < 0 ? 0 : VW) : (0.5 + Math.cos(ang) * k * 0.5) * VW, sy = side ? 0.45 * VH : (0.5 + Math.sin(ang) * k * 0.5) * VH;
   el.firstChild.style.display = ''; el.firstChild.style.transform = `rotate(${ang.toFixed(2)}rad)`;
-  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 8 - el.dataset.w, Math.max(flight ? 8 : 56, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(flight ? (VW > 700 ? 100 : 166) : VW > 600 ? (Math.abs(sx - VW / 2) < 280 || sx > VW - 460 ? 142 : 70) : 230, sy - 12)))}px)`; // clear of the facts button at the top right
+  el.style.display = ''; el.style.transform = `translate(${Math.round(Math.min(VW - 8 - el.dataset.w, Math.max(flight || side ? 8 : 56, sx - 40)))}px,${Math.round(Math.min(VH - 110, Math.max(flight ? (VW > 700 ? 100 : 166) : VW > 600 ? (Math.abs(sx - VW / 2) < 280 || sx > VW - 460 ? 142 : 70) : 230, sy - 12)))}px)`; // clear of the facts button at the top right
 }
 function place(el, x, y, z, dy, dx, through) { // through: label it even behind the Earth
   const ok = toScreen(x, y, z, sp) && (through || !occluded(x, y, z)) && sp[0] > -40 && sp[0] < VW + 40 && sp[1] > -20 && sp[1] < VH + 20;
@@ -1497,10 +2248,18 @@ function updateLabels(tr) {
   if (!$('#screen').hidden) { for (const el of labs.values()) el.style.display = 'none'; return; }
   if (phase === 'play' && !flight) {
     const n = mode === 'ride' ? 4 : 1;
-    (aiming ? cands.filter(c => c.i === aiming.i) : cands.slice(0, n)).forEach((c, k) => {
+    const picks = aiming ? cands.filter(c => c.i === aiming.i) : cands.slice(0, n);
+    if (!aiming && !$('#routes').hidden) for (const option of options) {
+      const c = cands.find(c => c.i === option.i);
+      if (c && !picks.includes(c)) picks.push(c);
+    }
+    picks.forEach((c, k) => {
       if (c.i === guest?.i) return; // it has a label of its own
       posAt(c.i, tr, tmp); const key = 'c' + k; shown.add(key);
-      place(lab(key, `${isJunk(sats[c.i]) ? 'junk · ' : ''}${fmtKm(c.d)} km · ${Math.ceil(100 * c.dv / TANK)}% fuel${k === 0 && !aiming ? ' · easiest' : ''}`, k === 0 ? 'go' : 'ok'), tmp[0], tmp[1], tmp[2]);
+      const route = $('#routes').hidden ? -1 : options.findIndex(o => o.i === c.i);
+      const tag = stops?.visited.has(c.i) ? ' · revisit' : route === 1 ? ' · ◆ more exits' :
+        route === 0 ? (stops.count === 2 ? ' · ● finish' : ' · ● lowest cost') : k === 0 && !aiming ? ' · easiest' : '';
+      place(lab(key, `${isJunk(sats[c.i]) ? 'junk · ' : ''}${fmtKm(c.d)} km · ${Math.ceil(100 * c.dv / TANK)}% fuel${tag}`, route === 1 ? 'wide' : k === 0 ? 'go' : 'ok'), tmp[0], tmp[1], tmp[2]);
     });
   }
   if (flight?.wild && !flight.sim.C.inside && !flight.near && !flight.sim.out) cands.filter(c => c.i !== flight.to).sort((a, b) => a.d - b.d).slice(0, 3).forEach(({i}, k) => { // flying free: what else is near, and how far. Click one to turn to it
@@ -1514,13 +2273,16 @@ function updateLabels(tr) {
   if (guest && phase === 'play') { const [x, y, z] = guest.at.map(v => v / (1000 * R)), m = Math.hypot(...guest.at); shown.add('junk'); if (m > 250) { shown.add('ring'); place(lab('ring', '', 'ring'), PP.x + x, PP.y + y, PP.z + z, -24, -24); } guide('junk', `${guest.name} · ${m < 1000 ? nf(m) + ' m' : nf(m / 1000, m < 1e4 ? 1 : 0) + ' km'}`, PP.x + x, PP.y + y, PP.z + z, -34, -20); labs.get('junk').style.color = '#ff8a66'; }
   const near = !flight && !hit && phase === 'play' ? nextPass(simNow()) : null; // where the next close pass will be
   if (near && near.target !== plat) { shown.add('pass'); posAt(near.target, tr, tmp); guide('pass', 'Close pass in ' + inTime(near.ms - simNow()), tmp[0], tmp[1], tmp[2], 14, -20); labs.get('pass').style.color = 'var(--gold)'; }
-  if (mode === 'map' && phase !== 'menu' && player.visible) { shown.add('you'); place(lab('you', 'You', 'you'), PP.x, PP.y, PP.z, -34, -48); }
+  if (mode === 'map' && phase !== 'menu' && player.visible) { shown.add('you'); place(lab('you', crowned ? '👑 You' : 'You', 'you'), PP.x, PP.y, PP.z, -34, -48); }
   // Home, so it is clear that You (the astronaut) starts far from it and the destination is the satellite nearest it.
-  if (mode === 'map' && phase !== 'menu' && loc) { shown.add('home'); place(lab('home', 'Home', 'home'), ...home(simNow(), 1.003), 6, -25); }
+  if (mode === 'map' && phase !== 'menu' && loc && !practice) { shown.add('home'); place(lab('home', 'Home', 'home'), ...home(simNow(), 1.003), 6, -25); }
   for (const [id, {sprite, p}] of peers) {
     const {x,y,z} = sprite.position;
+    if (id === leader && !flight && !aiming && !(mode === 'ride' && p.to === sats[plat]?.id)) { // an arrow at the edge leads to the leader
+      shown.add('crown'); guide('crown', '👑 ' + p.name, x, y, z, -32, 12); labs.get('crown').classList.add('crown'); continue;
+    }
     shown.add(id);
-    place(lab(id, p.name, 'peer'), x, y, z, -32, 12);
+    place(lab(id, (id === leader ? '👑 ' : '') + p.name, 'peer'), x, y, z, -32, 12);
   }
   // The Moon, and the planets bright enough to show once the exposure has opened up for the night sky.
   const eph = sky.ephemeris(jdOf(simNow())), c = camera.position;
@@ -1602,6 +2364,7 @@ function menuFrame(jd) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (practice && document.hidden) return;
   const real = Math.max(0, (now - last) / 1000), dt = Math.min(real, 0.25), slip = Date.now() - performance.now() - epoch; tick = now; last = now;
   if (Math.abs(slip) > 50) epoch += slip;
   if (post && !document.hidden) { const s = pace(dt * 1000); if (s) { sharp = s; layout(); } }
@@ -1615,15 +2378,20 @@ function frame(now) {
 
   if (ready && phase !== 'menu') {
     if (flight) {
-      if (over && flight) land(); else if (flight?.sim.fell) rescue(true);
+      if (flight.rockHit) {
+        const feedback = rockFeedback(flight);
+        skew += flight.ahead*1000; endTrip(); flash(.7);
+        startOver(feedback);
+      } else if (over && flight) land(); else if (flight?.sim.fell) rescue(true);
     } else if (plat >= 0) {
       posAt(plat, tr, tmp); PP.fromArray(tmp); velAt(plat, tmp, tmpV); PV.fromArray(tmpV); float(dt);
     }
     if (phase === 'play') {
       runAim(dt, tr); document.body.classList.toggle('aiming', !!aiming); document.body.classList.toggle('steering', aimed()); document.body.classList.toggle('struck', !!hit && !hit.cloud); search(); runDebris(); guest = visitor();
       if (now - reachAt > (flight ? 250 : 100)) { reachAt = now; updateReach(tr); }
+      scanRoutes(tr);
     }
-    player.position.copy(PP);
+    player.position.copy(PP); shine(player, jumps);
   }
 
   if (mode === 'ride' && phase !== 'menu' && ready) {
@@ -1745,12 +2513,14 @@ function frame(now) {
     if (sight !== null) { ridePitch = pitchNow += (sight - pitchNow) * (1 - Math.exp(-14 * dt)); } else pitchNow += ((seen === null ? ridePitch : Math.max(jumpV.free ? -1.2 : -0.06, seen - (flight.near || flight.back || flight.sim.phase[flight.i]>=4 ? 0.09 : 0.26), Math.min(seen + (flight.back ? 0.12 : 0.36), ridePitch))) - pitchNow) * (flight || Math.abs(pitchNow - ridePitch) > 0.01 && !ptrs.size ? 1 - Math.exp(-(flight?.free ? 12 : 3) * dt) : 1);
     // Other players on the satellite under you (not mid-jump) float round its deck.
     const deckSat = menu ? -1 : flight ? flight.from : plat;
-    let crew = 0; for (const {p, to} of peers.values()) if (to === deckSat && p.from === p.to) crew++;
+    const crew = []; for (const {p, to} of peers.values()) if (to === deckSat && p.from === p.to) crew.push([glowOf(p.jumps), p.id === leader]);
     const age = lava() && !menu ? (flight ? flight.breakAge : -stay) : null;
     jump.lavaAge = age;
+    jump.obstacles=flight?.crossing?.rocks;
+    for (const rock of jump.obstacles || []) rock.local.copy(rock.at).applyQuaternion(fQi).add(jump.at);
     jump.rear = lava() && flight && !flight.free && !flight.wild && !flight.sim.C && !calm.matches
       ? THREE.MathUtils.smoothstep(flight.w, .48, 2.08) * (1 - THREE.MathUtils.smoothstep(flight.w, 2.43, 4.35)) : 0;
-    renderEVA.setCrew(crew); renderEVA.setWreck(!!hit?.cloud && deckSat === hit.sat, chunks, hit?.cloud ? (ms - hit.ms) / 1000 : 0, menu ? null : jumpV.a);
+    renderEVA.setCrew(crew.sort((a, b) => b[1] - a[1] || b[0] - a[0])); renderEVA.setGlow(menu ? 0 : glowOf(jumps), !menu && crowned); renderEVA.setWreck(!!hit?.cloud && deckSat === hit.sat, chunks, hit?.cloud ? (ms - hit.ms) / 1000 : 0, menu ? null : jumpV.a);
     renderEVA.setJunk(deckSat >= 0 && isJunk(sats[deckSat]), !!flight && isJunk(sats[flight.to]));
     if (!ptrs.size) { rideYaw += Math.max(-4, Math.min(4, spin)) * dt; spin *= Math.exp(-4 * dt); } // let go of the view and it glides to a stop
     distNow *= Math.pow(rideDist / distNow, 1 - Math.exp(-10 * dt));
@@ -1775,19 +2545,22 @@ function frame(now) {
     sky.update(camera, sunV, jd, dt); if (post) post.begin();
     renderer.render(scene, camera); if (post) post.end(camera, null, sunV, sky.glare, dt, !calm.matches);
   }
-  if (ready) updateLabels(tr); showAim(); showTip();
+  if (ready && !practice) updateLabels(tr); showAim(); showTip();
   navigation();
   audio.update(flight,Math.hypot(...now3.push),Math.hypot(...(perch?.trim || (flight ? body3.trim : [0]))),
     !!perch?.hook(),flight ? body3.j : perch?.body.j,flight?.near || perch?.at);
-  if (now - passAt > 100) { passAt = now; showPass(); showMode(); }
+  if (now - passAt > 100) {
+    passAt = now; showPass(); showMode();
+    radio.update(phase === 'play' && ready && !practice ? SAT.eciToEcf({x:PP.x * R, y:-PP.z * R, z:PP.y * R}, SAT.gstime(jd)) : null, !!flight);
+  }
 
   if (flight) { const A = flight.near, k = !A ? flight.bar = flight.sim.out ? flight.bar : Math.max(flight.bar, progress()) : A.held ? 0.95 + 0.05 * Math.min(1, A.late / 1.7) : 0.8 + 0.15 * (1 - Math.min(1, drift.gap / GATE)); $('#track i').style.transform = `scaleX(${k})`; $('#track b').style.left = 100 * k + '%'; }
   if (phase === 'play' && now - hudAt > 100) {
-    hudAt = now; $('#timer').textContent = fmtT((now - tStart) / 1000);
+    hudAt = now; showStops(); $('#timer').textContent = fmtT(Math.max(0, now - tStart) / 1000);
     if (now - factAt > 14000 && $('#facts').open) nextFact();
     // Over the ground, from home to the point below you: the angle between them times Earth's radius.
-    let big = fmtKm(PP.angleTo(new THREE.Vector3(...home(simNow())))), unit = 'km';
-    let label = 'From home';
+    let big = practice ? fmtKm(PP.length() - 1) : fmtKm(PP.angleTo(new THREE.Vector3(...home(simNow())))), unit = 'km';
+    let label = practice ? 'Altitude' : 'From home';
     if (flight) {
       const {closing, lateral} = relativeMotion(flight, now3.b);
       const v = flight.near?.held ? Math.hypot(...flight.near.u) : Math.abs(closing);
@@ -1810,7 +2583,8 @@ function frame(now) {
     const togo = flight?.near ? drift.gap / 1000 : flight ? Math.hypot(...now3.b) / 1000 : 0;
     $('#range').textContent = aiming ? 'Aim to jump' : flight?.near?.held ? 'Caught it' : flight ? (togo < 1 ? Math.round(togo * 1000) + ' m' : fmtKm(togo / R) + ' km') + ' range' : (perch && !perch.hook() && !lava() && !hit?.cloud ? `${perch.at.r.reduce((s, x) => Math.hypot(s, x), 0).toFixed(0)} m from it · ${Math.hypot(...perch.at.u).toFixed(1)} m/s` : cands.length || fuel >= TANK ? `${cands.length} in reach` : lava() && !perch?.hook() ? 'Nothing in reach' : 'Refuelling…') + (skew > 3e4 ? ` · clock +${Math.round(skew / 60000)} min` : ''); $('#fuel').value = fuel / TANK; $('#rescue').hidden = !stranded();
     $('#hook').hidden = !perch || !!hit?.cloud || lava() && stay <= 0; $('#hook').disabled = !!perch && !perch.hook() && (perch.back || perch.at.held); $('#hook').textContent = perch?.hook() ? 'Unhook' : 'Hook on';
-    $('#jump').disabled = !cands.length; $('#handBtn').hidden = !!flight; $('#jump').textContent = aiming ? 'Cancel' : 'Easiest jump';
+    $('#jump').disabled = !cands.length; $('#handBtn').hidden = !!flight; $('#jump').textContent = practice ? 'Line up' : aiming ? 'Cancel' : 'Easiest jump';
+    if (practice && aiming) $('#range').textContent = 'Tutorial · Aim for ' + sats[practice.to].name;
   }
 }
 
@@ -1821,7 +2595,7 @@ const initialSun = SAT.sunPos(jdOf(simNow())).rsun;
 camera.position.set(initialSun.x, initialSun.z, -initialSun.y).normalize().applyAxisAngle(camera.up, 0.8); setMode('map', true, true);
 // The graphics driver takes seconds to build the shaders the first time. Let it do so beside the page, not in the first
 // frame, where it would freeze everything; the title shows meanwhile and the view fades in.
-(async () => {
+const graphicsReady = (async () => {
   try {
     if (post) renderer.setRenderTarget(post.main);
     const sky3d = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await sky3d;
@@ -1834,11 +2608,18 @@ camera.position.set(initialSun.x, initialSun.z, -initialSun.y).normalize().apply
   $('#wait').remove();
 })();
 renderPicks(); $('#facts').open = innerWidth > 600;
-loadData().then(() => {
-  buildPoints(); setMode('map', true, true);
-  $('#countTxt').textContent = N.toLocaleString();
+const catalogReady = loadData().then(() => {
+  $('#countTxt').textContent = liveCatalog.length.toLocaleString();
+  installCatalog(liveCatalog);
+  setMode('map', true, true);
   ready = true; renderPicks(); showDest();
-}).catch(err => { $('#go').textContent = "Couldn't load orbits. Reload to retry."; console.error(err); });
+}).catch(err => {
+  tryJump.disabled = true;
+  $('#countTxt').textContent = '—';
+  practiceNote.textContent = $('#go').textContent = "Couldn't load orbits. Reload to retry.";
+  console.error(err);
+});
+addEventListener('focus', () => { dailyGoal.refresh(); refreshPassport(); });
 }
 </script>
 </body>

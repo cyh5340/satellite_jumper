@@ -3,12 +3,25 @@
 | What | Command | Needs |
 |---|---|---|
 | Unit and integration tests | `npm test` | Node 22+ |
+| Tutorial landing, on-demand help and Lava retry | `node scripts/check_practice.mjs [url]` | Local `npm start` and Edge, or set `BROWSER=chrome`. Set `CHECK_SETUP=1` to take the Play exit from the tutorial. |
+| Lava soundtrack, retry, icon controls and radio lockout | `node scripts/check_lava_music.mjs [url]` | Local `npm start` and Edge or Chrome |
+| FM hiss, simultaneous broadcasts while tuning and Lava lockout | `node scripts/check_fm.mjs [url]` | Local `npm start` and Edge or Chrome. Two synthetic stations replace live audio. |
+| Three Stops and return to Lava | `node scripts/check_stops.mjs [url]` | Local `npm start` and Edge or Chrome |
+| Wandering daily goals, online play, Passport and mode changes | `node scripts/check_daily.mjs [url]` | Local `npm start` and Edge or Chrome |
 | Multiplayer room, end to end | `node scripts/check_live.mjs [wss://…/live]` | A running room (`npm start` by default) |
 | Mobile smoothness | `npm run perf:mobile -- [url] [cpuSlowdown]` | `npm start`, Microsoft Edge or Chrome |
+
+Set `CAPTURE=1` to save screenshots in the system temporary directory.
 
 ## `npm test`
 
 This runs `node --test` over `test/`:
+
+- `practice.test.mjs` checks daylight, reach, fuel and flight time against a real catalog and excludes unsuitable targets.
+- `failure.test.mjs` checks the timer's target scan, launch progress, engine activity during a rock crossing and the fuel debrief.
+- `radio.test.mjs` checks range, elevation, the horizon from low to geostationary orbit, antenna direction, station selection and frequency spacing. It also checks the tuning mix, dropout recovery and cancellation of both streams in Lava.
+- `passport.test.mjs` and `countries.test.mjs` check identity across catalog refreshes, revisits, stamps, storage failures and approximate country boundaries.
+- `daily.test.mjs` checks the four goals, UTC rollover, persistence, cross-tab progress, one-time completion and unavailable storage.
 
 - `earth.test.mjs`: the sunlight air column against numerical integration, and Moon and planet positions against JPL Horizons.
 - `orbits.test.mjs`: geostationary reach and starts, never being stranded, title-screen framing, lowering the resolution only where it helps, and Moon arrow turning on wide and narrow screens.

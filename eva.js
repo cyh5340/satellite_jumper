@@ -1,6 +1,15 @@
 // The EVA scene uses metres, independent of the orbital camera's Earth radii. Its axes are the ride
 // frame (x right, y away from Earth, z backward) and it is lit like the orbital view behind it: by the
 // Sun and by a light probe of the Earth below, both passed in each frame (see earth.js).
+// The glow round an astronaut, here and on the map's markers: hot at the middle, with no visible edge.
+const GLOW = 0xffd591;
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64,64,0,64,64,64);
+  for (let r = 0; r <= 10; r++) { const v = Math.round(255*(1-r/10)**1.6); g.addColorStop(r/10, `rgb(${v},${v},${v})`); } // grey, not alpha: sRGB has the steps to fade out smoothly in the dark
+  x.fillStyle = g; x.fillRect(0,0,128,128);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map;
+}
 function createEVA(renderer) {
   const T = THREE, V = T.Vector3, PI = Math.PI;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, .025, 80);
@@ -509,6 +518,27 @@ function createEVA(renderer) {
   });
   for(const [r,m] of [[.009,neonMat],[.024,neonGlow]]){ const ring=new T.Mesh(new T.TorusGeometry(.215,r,10,48),m); ring.rotation.x=PI/2; ring.position.y=.6; ring.visible=false; torso.add(ring); neon.push(ring); }
   const NEON={'neon-blue':0x19e6ff,'neon-pink':0xff2bd6,'neon-green':0x39ff6a}, GLOW_LIGHT=.02; // GLOW_LIGHT: the suit lights' intensity
+  // The glow a run has earned (render.setGlow, and setCrew for the riders beside you; 0 to 1): the suit shines and a
+  // halo spreads behind it. Everyone gets materials of their own, so each glows by their own run and the satellite does not.
+  const crownMap=texture(128,128,c=>{
+    c.fillStyle='#ffd34d'; c.beginPath(); for(const [x,y] of [[16,100],[8,36],[40,64],[64,20],[88,64],[120,36],[112,100]]) c.lineTo(x,y); c.fill();
+    for(const [x,y] of [[8,34],[64,18],[120,34]]){ c.beginPath(); c.arc(x,y,8,0,2*PI); c.fill(); }
+  });
+  const glowMap=glowTexture(), auras=[pilot,...mates.map(m=>m.children[0])].map((who,i)=>{
+    const cloth=i?fabric.clone():fabric, shell=white.clone(); // setSuit colours the player's own fabric
+    who.traverse(o=>{ if(o.material===fabric) o.material=cloth; else if(o.material===white) o.material=shell; });
+    for(const m of [cloth,shell]){ m.emissive.setHex(GLOW); m.emissiveIntensity=0; }
+    const halo=attach(who,new T.Sprite(display(new T.SpriteMaterial({map:glowMap,color:GLOW,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))),0,1.05,0);
+    const crown=attach(who,new T.Sprite(display(new T.SpriteMaterial({map:crownMap,transparent:true,depthWrite:false}))),0,2.12,0); crown.scale.setScalar(.3); // over the helmet of whoever leads the room
+    halo.visible=crown.visible=false; return {cloth,shell,halo,crown,want:0,now:0};
+  });
+  function shine(dt){
+    for(const a of auras){
+      a.now+=(a.want-a.now)*(1-Math.exp(-2*dt)); const g=a.now;
+      a.cloth.emissiveIntensity=a.shell.emissiveIntensity=.6*g*unexposed.uniform.value;
+      a.halo.visible=g>.01; a.halo.material.opacity=g; a.halo.scale.setScalar(2.6+2*g);
+    }
+  }
   // Jetpack exhaust: gas spreads fast in vacuum, so each jet is a short faint cone. main: the two nozzles, which swivel; the small
   // ones round the shoulders each push one way, and fire when that push helps the turn being made (userData: its torque).
   // You look through more glowing gas at the middle of a jet than at its edge, so it fades out toward its outline.
@@ -593,6 +623,11 @@ function createEVA(renderer) {
           +vec3(2.,1.,.08)*pow(hot,5.);`);
   };
   const impactor=new T.Mesh(basalt,crust);
+  const obstacles=Array.from({length:2},()=>{
+    const mesh=new T.Mesh(basalt,crust);
+    mesh.visible=false; scene.add(mesh);
+    return mesh;
+  });
   impactor.visible=false;
   scene.add(impactor);
   const passing=new T.InstancedMesh(basalt,crust,12);
@@ -797,7 +832,7 @@ function createEVA(renderer) {
     for(const l of glow) l.intensity=(l.userData.on||0)*GLOW_LIGHT*(.85+.15*Math.sin(t*3.1));
     const a=innerWidth/innerHeight, narrow=a<.92, air=jump.air;
     if(touch&&!jump.air&&!jump.still) bump=.4; if(jump.knock>.4&&!jump.still) bump=Math.max(bump,Math.min(1,jump.knock/4)); touch=air&&!jump.alone; // the hands catch the rail
-    const dt=Math.min(Math.max(t-lastT,0),.1); lastT=t;
+    const dt=Math.min(Math.max(t-lastT,0),.1); lastT=t; shine(dt);
     // Start with the simulated joints before adding flight and grip motion.
     const {joints,look}=jump; [0,1].forEach(i=>{ const s=i?1:-1, o=i*6; arms[i].rotation.set(joints[o],0,s*joints[o+1]); elbows[i].rotation.x=joints[o+2]; legs[i].rotation.set(joints[o+3],0,s*joints[o+4]); knees[i].rotation.x=joints[o+5]; }); head.rotation.set(look[0],look[1],0);
     torso.rotation.set(0,0,0); pelvis.rotation.set(0,0,0);
@@ -934,6 +969,14 @@ function createEVA(renderer) {
     lookBack(jump);
     background(cam);
     volcanicLight(light,jump);
+    obstacles.forEach((mesh,i)=>{
+      const rock=jump.obstacles?.[i];
+      mesh.visible=!!rock;
+      if(!rock)return;
+      const scale=far(rock.local,mesh.position);
+      mesh.scale.setScalar(rock.radius*scale);
+      mesh.rotation.set(.27*t+i,1.4*i+.42*t,-.19*t);
+    });
     if(deck) bus.quaternion.copy(deck).multiply(Q29); else bus.rotation.set(0,-.36,0);
     bus.position.set(0,0,0); bus.scale.setScalar(1);
     // A satellite you push or grab turns about its own centre, below the deck. The plates on the deck are 26 mm thick: it is drawn that much lower.
@@ -983,7 +1026,8 @@ function createEVA(renderer) {
   render.warm=env=>{ scene.environment=env; return renderer.compileAsync(scene,cam); }; // build every shader ahead of the first frame
   render.setJunk=(a,b)=>{ junkA=a; junkB=b; }; // whether what you stand on, and what you jump to, is junk
   render.setWreck=(on,list,age,where)=>{ gone=on; chunks=list; bang=age; wreckAt=where; }; // whether what you stood on has broken up, its pieces {n, p: from its deck, m, size: m}, s since, and where it was if you have left
-  render.setCrew=n=>mates.forEach((m,i)=>m.visible=i<n);
+  render.setCrew=glows=>mates.forEach((m,i)=>{ m.visible=i<glows.length; const [glow,crown]=glows[i]??[0,false]; auras[i+1].want=glow; auras[i+1].crown.visible=crown; });
+  render.setGlow=(g,crown)=>{ auras[0].want=g; auras[0].crown.visible=crown; };
   render.setSuit=hex=>fabric.color.set(hex); // the soft suit; the hard torso and helmet stay white
   render.setDeco=kind=>{
     for(const [k,list] of Object.entries(decos)) for(const o of list) o.visible=k===kind;

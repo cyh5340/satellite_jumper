@@ -36,13 +36,13 @@ export class Room extends DurableObject {
     if (++s.burst > 10 || typeof text !== 'string' || text.length > 512) return socket.close(1008, 'Too much');
     let data;
     try { data = JSON.parse(text); } catch { return socket.close(1007, 'Not JSON'); }
-    const {name, from, to, start, end} = data ?? {};
+    const {name, from, to, start, end, jumps = 0} = data ?? {}; // jumps: optional, as pages loaded before it was added do not send it
     const validId = n => Number.isSafeInteger(n) && n > 0 && n < 1e9;
     if (typeof name !== 'string' || !/^[a-z0-9_-]{1,16}$/i.test(name) ||
-        !validId(from) || !validId(to) || !Number.isFinite(start) || !Number.isFinite(end) ||
+        !validId(from) || !validId(to) || !Number.isSafeInteger(jumps) || jumps < 0 || !Number.isFinite(start) || !Number.isFinite(end) ||
         (from !== to && !(end > start && end - start <= 20000 && Math.abs(start - now) < 30000)))
       return socket.close(1008, 'Bad ride');
-    s.player = {id: s.id, name, from, to, start, end};
+    s.player = {id: s.id, name, from, to, start, end, jumps};
     socket.serializeAttachment(s);
     this.broadcast();
   }

@@ -13,7 +13,17 @@ const assets = new Map([
   ['earth.js', 'text/javascript'],
   ['facts.js', 'text/javascript'],
   ['flight.js', 'text/javascript'],
+  ['practice.js', 'text/javascript'],
+  ['countries.js', 'text/javascript'],
+  ['passport.js', 'text/javascript'],
+  ['passport.css', 'text/css'],
+  ['daily.js', 'text/javascript'],
+  ['daily.css', 'text/css'],
+  ['stops.js', 'text/javascript'],
   ['suit.js', 'text/javascript'],
+  ['lava-music.js', 'text/javascript'],
+  ['audio/lava.mp3', 'audio/mpeg'],
+  ['radio.js', 'text/javascript'],
   ['data/bsc5.bin', 'application/octet-stream'],
   ...['day-jul','day-dec','night','clouds','topo'].map(kind => [`img/earth-${kind}.jpg`, 'image/jpeg']),
   ['img/sky-milkyway.jpg', 'image/jpeg'],
@@ -26,6 +36,19 @@ const server = createServer(async (req, res) => {
   if (!assets.has(file)) return res.writeHead(404).end();
   try {
     const bytes = await readFile(new URL(file, import.meta.url));
+    // Media players may probe the first two bytes, then request a range on
+    // seek or loop. Cloudflare serves those requests for its static assets.
+    if (file === 'audio/lava.mp3') {
+      res.setHeader('Accept-Ranges', 'bytes');
+      const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (part) {
+        const from = Number(part[1]), to = Math.min(Number(part[2] || bytes.length - 1), bytes.length - 1);
+        if (from > to) return res.writeHead(416, {'Content-Range':'bytes */' + bytes.length}).end();
+        return res.writeHead(206, {'Content-Type':assets.get(file), 'Content-Length':to - from + 1,
+          'Content-Range':`bytes ${from}-${to}/${bytes.length}`}).end(bytes.subarray(from, to + 1));
+      }
+      res.setHeader('Content-Length', bytes.length);
+    }
     res.writeHead(200, {'Content-Type':assets.get(file)}).end(bytes);
   } catch { res.writeHead(500).end(); }
 });
@@ -55,14 +78,14 @@ room.on('connection', socket => {
     if (++burst > 10) return socket.close(1008);
     let data;
     try { data = JSON.parse(bytes); } catch { return socket.close(1007); }
-    const {name, from, to, start, end} = data ?? {};
+    const {name, from, to, start, end, jumps = 0} = data ?? {}; // jumps: optional, as pages loaded before it was added do not send it
     const validId = n => Number.isSafeInteger(n) && n > 0 && n < 1e9;
     if (typeof name !== 'string' || !/^[a-z0-9_-]{1,16}$/i.test(name) ||
-        !validId(from) || !validId(to) || !Number.isFinite(start) || !Number.isFinite(end) ||
+        !validId(from) || !validId(to) || !Number.isSafeInteger(jumps) || jumps < 0 || !Number.isFinite(start) || !Number.isFinite(end) ||
         (from !== to && !(end > start && end - start <= 20000 && Math.abs(start-now) < 30000)))
       return socket.close(1008);
     clearTimeout(joinTimeout);
-    players.set(socket, {id, name, from, to, start, end});
+    players.set(socket, {id, name, from, to, start, end, jumps});
     broadcast();
   });
   socket.on('close', () => { clearTimeout(joinTimeout); if (players.delete(socket)) broadcast(); });
